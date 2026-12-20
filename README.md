@@ -8,6 +8,22 @@
 
 **▶ [Watch the 2-minute walkthrough (MP4)](docs/video/nova-demo.mp4)**. This is an unedited capture of a real run: NOVA builds, tests and ships a working web app from a single prompt in about 68 seconds.
 
+## ⚡ Quick install (Windows, about 3 minutes)
+
+```powershell
+git clone https://github.com/Yinkuz/nova-iot-stkitts.git
+cd nova-iot-stkitts
+powershell -ExecutionPolicy Bypass -File scripts\quick-install.ps1
+```
+
+The script checks Python 3.8+, installs the bridge packages and Playwright Chromium, then downloads the latest **NOVA Setup** installer from [Releases](https://github.com/Yinkuz/nova-iot-stkitts/releases) (via the GitHub CLI, `gh auth login` first) and runs it. Then:
+
+1. Launch **NOVA** and enter the **team access token** from your admin.
+2. Paste an **OpenRouter** key ([openrouter.ai/keys](https://openrouter.ai/keys)), or pick Ollama / ChatGPT.
+3. Try it: *"Build a Pomodoro timer as pomodoro.html and test it in the browser"*, or, with a vision model like *Qwen3 VL 235B*, *"Use my computer: open Notepad and write a shopping list."*
+
+No `gh`? Download the `.exe` (Windows) or `.dmg` (macOS) from Releases yourself and run `quick-install.ps1 -SkipApp` (or the `pip` line in [§6](#6-installation--how-to-test-it)). Full details and the run-from-source route are in [§6](#6-installation--how-to-test-it).
+
 ---
 
 ## Contents
@@ -184,6 +200,8 @@ Development was AI-assisted: I designed and directed the work and pair-programme
 ## 6. Installation & how to test it
 
 ### Option A: Install the app (recommended for testers)
+Fastest route: run `scripts\quick-install.ps1` (see [Quick install](#-quick-install-windows-about-3-minutes)). By hand:
+
 1. Open **[Releases](https://github.com/Yinkuz/nova-iot-stkitts/releases)** and download the latest `NOVA Setup x.y.z.exe` (Windows) or `.dmg` (macOS).
 2. Install **Python 3.8+** ([python.org](https://www.python.org/downloads/); on Windows tick *"Add to PATH"*), then the bridge's packages:
    ```powershell
