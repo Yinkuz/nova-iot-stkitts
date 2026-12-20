@@ -9,7 +9,7 @@
  *   5. Handle native window controls (min / max / close)
  */
 
-const { app, BrowserWindow, ipcMain, shell, dialog, Menu, MenuItem } = require('electron');
+const { app, BrowserWindow, ipcMain, shell, dialog, Menu, MenuItem, screen } = require('electron');
 const path   = require('path');
 const fs     = require('fs');
 const http   = require('http');
@@ -412,6 +412,104 @@ ipcMain.handle('notify', (_e, title, body) => {
     new Notification({ title: title || 'NOVA', body: body || '' }).show();
   }
 });
+
+// ── Computer use — STOP overlay, global Esc, hand the screen to NOVA ─────────
+// While NOVA controls the computer: the main window minimises (so it doesn't
+// cover the target app) and a small always-on-top STOP bar appears at the top
+// of the screen. The bar uses content protection, so it never shows up in the
+// screenshots NOVA reasons over. A physical Esc press anywhere is caught by
+// the bridge's low-level keyboard hook (Esc injected by NOVA is ignored); we
+// poll the bridge so the window comes back the moment the session ends.
+let cuOverlay = null;
+let cuActive  = false;
+let cuPoll    = null;
+
+function cuPollStatus() {
+  const req = http.get({ host: '127.0.0.1', port: BRIDGE_PORT, path: '/computer/status', timeout: 1500 }, (res) => {
+    let d = '';
+    res.on('data', c => { d += c; });
+    res.on('end', () => {
+      try { if (cuActive && !JSON.parse(d).active) cuEnd(false, true); } catch {}
+    });
+  });
+  req.on('error', () => {});
+  req.on('timeout', () => req.destroy());
+}
+
+function cuBridgeStop() {
+  try {
+    const req = http.request({
+      host: '127.0.0.1', port: BRIDGE_PORT, path: '/computer/stop', method: 'POST',
+      headers: { 'Content-Type': 'application/json', 'Content-Length': 2 },
+    });
+    req.on('error', () => {});
+    req.end('{}');
+  } catch { /* bridge gone — nothing to stop */ }
+}
+
+function cuShowOverlay(text) {
+  const html = `<!doctype html><html><head><meta charset="utf-8"><style>
+    html,body{margin:0;background:transparent;font:600 13px system-ui,Segoe UI,sans-serif;overflow:hidden;-webkit-user-select:none}
+    .bar{display:flex;align-items:center;gap:10px;height:40px;padding:0 6px 0 14px;border-radius:20px;
+      background:rgba(18,22,32,.94);color:#e8ecf4;border:1px solid rgba(255,80,80,.55);box-shadow:0 6px 24px rgba(0,0,0,.45)}
+    .dot{width:9px;height:9px;border-radius:50%;background:#ff4d4f;animation:p 1.2s infinite}
+    @keyframes p{50%{opacity:.25}}
+    .t{flex:1;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+    button{border:0;border-radius:15px;height:30px;padding:0 14px;background:#ff4d4f;color:#fff;font:700 13px system-ui;cursor:pointer}
+    button:hover{background:#ff6b6d}
+    </style></head><body><div class="bar"><span class="dot"></span><span class="t" id="t"></span>
+    <button onclick="location.hash='stop'">■ STOP (Esc)</button></div></body></html>`;
+  if (!cuOverlay || cuOverlay.isDestroyed()) {
+    const { workArea } = screen.getPrimaryDisplay();
+    const w = Math.min(620, workArea.width - 40);
+    cuOverlay = new BrowserWindow({
+      width: w, height: 44, x: Math.round(workArea.x + (workArea.width - w) / 2), y: workArea.y + 8,
+      frame: false, transparent: true, resizable: false, movable: true, skipTaskbar: true,
+      alwaysOnTop: true, focusable: false, hasShadow: false, show: false,
+      webPreferences: { contextIsolation: true, nodeIntegration: false, sandbox: true },
+    });
+    cuOverlay.setAlwaysOnTop(true, 'screen-saver');
+    cuOverlay.setContentProtection(true);          // excluded from screen capture
+    cuOverlay.loadURL('data:text/html;charset=utf-8,' + encodeURIComponent(html));
+    cuOverlay.webContents.on('did-navigate-in-page', (_e, url) => {
+      if (url.endsWith('#stop')) cuEnd(true);
+    });
+    cuOverlay.once('ready-to-show', () => cuOverlay?.showInactive());
+  }
+  const safe = JSON.stringify(String(text || 'NOVA is controlling your computer').slice(0, 160));
+  cuOverlay.webContents.executeJavaScript(`document.getElementById('t').textContent=${safe}`).catch(() => {});
+}
+
+function cuEnd(byUser, notifyRenderer = byUser) {
+  if (byUser) cuBridgeStop();
+  if (cuPoll) { clearInterval(cuPoll); cuPoll = null; }
+  if (cuActive) {
+    cuActive = false;
+    if (mainWindow && !mainWindow.isDestroyed()) {
+      if (mainWindow.isMinimized()) mainWindow.restore();
+      mainWindow.show();
+      if (notifyRenderer) mainWindow.webContents.send('computer-stopped');
+    }
+  }
+  if (cuOverlay && !cuOverlay.isDestroyed()) cuOverlay.destroy();
+  cuOverlay = null;
+}
+
+ipcMain.handle('computer-session', (_e, st = {}) => {
+  if (st.active) {
+    if (!cuActive) {
+      cuActive = true;
+      mainWindow?.minimize();
+      cuPoll = setInterval(cuPollStatus, 500);
+    }
+    cuShowOverlay('NOVA is controlling your computer' + (st.last ? ' — ' + st.last : ''));
+  } else {
+    cuEnd(false);
+  }
+  return true;
+});
+
+app.on('will-quit', () => { if (cuActive) cuBridgeStop(); });
 
 // ── IPC — open URL in system default browser ──────────────────────────────────
 ipcMain.handle('open-external', (_e, url) => {

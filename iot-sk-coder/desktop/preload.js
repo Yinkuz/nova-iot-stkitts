@@ -51,6 +51,10 @@ contextBridge.exposeInMainWorld('electronAPI', {
   // Bridge handshake id this app expects (stale-bridge detection)
   getExpectedBridgeVersion: ()     => ipcRenderer.invoke('get-expected-bridge-version'),
 
+  // Computer use — tell main to minimise NOVA, show the STOP bar + global Esc
+  computerSession:   (st)          => ipcRenderer.invoke('computer-session', st),
+  onComputerStopped: (cb)          => ipcRenderer.on('computer-stopped', () => cb()),
+
   // Bridge control — renderer can request a hard restart (e.g. reconnect button)
   restartBridge: ()                => ipcRenderer.invoke('restart-bridge'),
 });

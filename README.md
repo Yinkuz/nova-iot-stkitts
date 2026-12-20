@@ -35,17 +35,26 @@
 - **It checks its own work.** NOVA doesn't stop at "here is the code". It opens what it built, clicks through it, screenshots it, and reports back.
 - **Private distribution.** It installs like a normal desktop app, and a team access token keeps it inside the company.
 
+### What's new in NOVA 2.0
+| Upgrade | What it means |
+|---|---|
+| 🖥️ **Computer use with any vision model** | NOVA can operate desktop apps (Excel, Notepad, Settings, line-of-business tools) with the mouse and keyboard. It is **not tied to one vendor's "computer use" API**: it works with any OpenRouter model that can call tools, and runs best on open, low-cost vision models such as Qwen3-VL. Every task needs your approval first, a STOP button and the Esc key end it instantly, and NOVA never types passwords or card numbers. |
+| 🔌 **MCP connectors** | NOVA is now a Model Context Protocol client. Add servers to `mcp.json` in the standard `mcpServers` format, over stdio or HTTP, and their tools appear to the model next to NOVA's own. |
+| 🌐 **Live preview** | The Preview pane now renders local HTML projects (served over `http://127.0.0.1`) and **reloads on every save**. Previously it could not show `file://` pages at all. |
+| ⏱️ **Long-task reliability** | Up to 60 agent rounds by default (configurable to 200), a per-task token budget, context compaction into a progress ledger, a loop/error watchdog, goal checkpoints, prompt-cache hints, and a live progress chip showing rounds, tokens and cached tokens. |
+
 ---
 
 ## 2. Screenshots
 
-All screenshots come from the installed NOVA build (v1.3) running on Windows 11. None are mock-ups.
+All screenshots come from NOVA running on Windows 11 (the installed v1.3 build; the approval card is from the v2.0 build). None are mock-ups.
 
 | | |
 |---|---|
 | **Team access gate.** The first launch asks for a team token (stored as a SHA-256 hash, re-checked every 30 days). <br>![Access](docs/screenshots/00-team-access.png) | **Workspace.** Animated NOVA face, brain stats, context meter, git branch status, saved sessions, six colour themes, and slash-command chips. <br>![Workspace](docs/screenshots/01-workspace.png) |
 | **Live agent run.** Every tool call appears inline: `run_command` → `write_file` → `browser_open` → `browser_click` → `browser_screenshot`. <br>![Tool chain](docs/screenshots/02-agent-tool-chain.png) | **Self-verification.** NOVA tests the app it just wrote in a headless browser: it switches modes, takes screenshots, then closes the browser. <br>![Verification](docs/screenshots/03-self-verification.png) |
 | **Brain memory.** Projects, facts and decisions distilled from past sessions. <br>![Memory](docs/screenshots/05-brain-memory.png) | **Model routing.** OpenAI, OpenRouter (300+ models), ChatGPT via Codex OAuth, or local Ollama. Routing is automatic per task, or you pick the model. <br>![Models](docs/screenshots/06-model-routing.png) |
+| **Computer use: approval first (v2.0).** Before NOVA touches the mouse or keyboard it shows its goal and step-by-step plan. Nothing happens until you approve. <br>![Computer use approval](docs/screenshots/07-computer-use-approval.png) | |
 
 **What NOVA produced in the demo run.** The prompt asked for a single-file "Island Focus" Pomodoro timer. This is the exact file NOVA wrote ([`docs/demo-output/pomodoro.html`](docs/demo-output/pomodoro.html)), shown running:
 
@@ -58,10 +67,14 @@ All screenshots come from the installed NOVA build (v1.3) running on Windows 11.
 ### AI capabilities
 | Capability | How it works |
 |---|---|
-| **Agentic tool loop** | Up to 25 tool-call rounds per request. A *continuation nudge* spots when the model says it will do more work ("now I'll…", "next step…") but stops without calling a tool, and prompts it to continue. |
+| **Agentic tool loop** | Up to 60 tool-call rounds per request by default (`max_rounds`, up to 200). A *continuation nudge* spots when the model says it will do more work ("now I'll…") but stops without calling a tool. When the step limit or the token budget is reached, NOVA stops cleanly and reports what is done and what is left. |
+| **Long-task reliability** | **Context compaction**: old tool outputs are trimmed first; if the task is still too big, the model folds the middle of the run into a *progress ledger*. Tool-call pairs are never split, so the transcript stays valid on every provider. A **watchdog** catches repeated identical calls and error streaks. **Goal checkpoints** every 8 rounds re-anchor the agent on the user's request. A live chip shows `step N/60 · tokens · cached`. |
+| **Prompt caching** | Provider-neutral: OpenAI, DeepSeek, Gemini, Grok and Qwen cache the stable prefix automatically (a test run read 27K of 37K prompt tokens from cache), and Anthropic-family models on OpenRouter get an explicit `cache_control` breakpoint. |
+| **Computer use** | `computer_begin` → `computer` → `computer_end`. NOVA sends a screenshot plus **numbered marks** for clickable controls (from Windows UI Automation, taskbar included) and a coordinate ruler, so the model clicks by mark number instead of guessing pixels. Text-only models get a description of the screen from a vision helper model. Input uses Win32 `SendInput` with no extra dependencies. **Safety**: approval per task, an 80-action budget, a STOP bar hidden from screen capture, a physical-Esc kill switch (NOVA's own Esc presses are ignored), and guards that block typing into password fields or typing card numbers. |
+| **MCP connectors** | A dependency-free MCP client (stdio + Streamable HTTP, JSON-RPC 2.0, session IDs, pagination). `${ENV_VAR}` placeholders keep secrets out of the config. `/mcp` shows server status; `/mcp reload` reconnects. Example: [`docs/mcp.example.json`](docs/mcp.example.json). |
 | **Plan first, then act** | For multi-step work NOVA writes a short plan (visible in the chat) before it calls any tools. |
 | **Multi-agent** | `spawn_agent`, `agent_status` and `agent_result` start background sub-agents (each on its own thread) for tasks that can run in parallel. |
-| **Smart model routing** | *Auto* mode picks a model for each task: a heavy model (e.g. DeepSeek V4 Pro) for complex coding, a fast model (DeepSeek V4 Flash) for quick replies, and Gemma for vision. *Manual* mode always uses the model you selected. |
+| **Smart model routing** | *Auto* mode picks a model for each task: a heavy model (e.g. DeepSeek V4 Pro) for complex coding, a fast model (DeepSeek V4 Flash) for quick replies, a vision model for images, and a GUI-capable vision agent (Qwen3-VL by default) for computer-use tasks. *Manual* mode always uses the model you selected. The model catalogue was checked against the live OpenRouter list in Dec 2026. |
 | **Resilience** | Retries 3× with backoff (1 s / 3 s / 8 s) on 429/500/503 errors, then falls back to free models. The bridge sends a heartbeat and the UI reconnects automatically. |
 | **Persistent brain** | A three-layer memory: the working session, a JSONL archive of every session, and a long-term `brain.json` that the LLM itself distils at the end of each session. |
 | **Vision** | Paste or attach images (up to 25 MB). Image content is removed automatically before it reaches a model that can't read images. |
@@ -71,7 +84,8 @@ All screenshots come from the installed NOVA build (v1.3) running on Windows 11.
 
 ### Design capabilities
 - **open-design library bundled in**: 140+ `DESIGN.md` design systems and 70+ skill templates (SaaS landing, dashboard, pitch deck, email marketing, finance report…). The agent reads these before it builds UI.
-- **Self-review loop**: `browser_open`, `browser_click`, `browser_type`, `browser_screenshot` and `browser_read` (Playwright Chromium), so NOVA can see and test its own UI.
+- **Self-review loop**: `browser_open`, `browser_click`, `browser_type`, `browser_screenshot` and `browser_read` (Playwright Chromium). In 2.0 the screenshots go to the model itself (on vision models), so NOVA really looks at what it built.
+- **Live preview**: local projects render in the Preview pane through the bridge's file server, with automatic reload on save.
 - **Document generation**: `create_document` produces Word (`.docx`), Excel (`.xlsx`) and PDF files.
 - **Web research**: `web_search`, `web_fetch` and `web_browse` look up current docs and references.
 - **Extensible skills**: drop a Python file into `bridge/skills/` that defines `TOOL_DEFINITION` + `execute()`. `reload_skills` hot-loads it with no restart.
@@ -89,15 +103,17 @@ All screenshots come from the installed NOVA build (v1.3) running on Windows 11.
 └──────────────────────────────┬──────────────────────────────────────────────────┘
                                │ HTTP + Server-Sent Events  (127.0.0.1:7823)
 ┌──────────────────────────────▼──────────────────────────────────────────────────┐
-│  bridge/server.py   ThreadingHTTPServer · agent loop (≤25 rounds) · 20 tools    │
-│                     SSE streaming · retry/fallback · skills hot-loader          │
+│  bridge/server.py   ThreadingHTTPServer · agent loop (≤60 rounds, compaction,   │
+│                     watchdog) · 23 tools + MCP + skills · live-preview server   │
+│  bridge/computer_use.py  screenshots · UI-Automation marks · SendInput · gate   │
+│  bridge/mcp_client.py    MCP client (stdio + Streamable HTTP)                   │
 │  istkc/             brain.py (memory) · models.py (routing, Codex OAuth)        │
 │                     auth.py (team token) · chat.py                              │
 └───────┬───────────────────┬───────────────────┬───────────────────┬─────────────┘
         │                   │                   │                   │
    OpenRouter /        Local machine       Playwright          open-design
    OpenAI / ChatGPT    files · shell · git  Chromium (headless) design systems
-   OAuth / Ollama                                               + skill templates
+   OAuth / Ollama      desktop apps (GUI)   MCP servers         + skill templates
 ```
 
 | Layer | Technology |
@@ -106,7 +122,9 @@ All screenshots come from the installed NOVA build (v1.3) running on Windows 11.
 | Front-end | Vanilla **JavaScript / HTML / CSS** (no framework), about 3,900 lines in `app.js` |
 | Agent bridge | **Python 3.8+**, standard-library `ThreadingHTTPServer`, SSE streaming, thread-local context (`threading.local`) so tools and sub-agents share streaming callbacks |
 | LLM client | **OpenAI Python SDK** pointed at OpenRouter / OpenAI / Ollama (`base_url` override); ChatGPT Plus via **Codex OAuth** with automatic token refresh |
-| Models used | DeepSeek V4 Pro / Flash (default heavy/light), Google Gemma 3 27B (vision + free fallback), plus any OpenRouter model (Claude, Gemini, GPT, Qwen, Grok, Llama…) |
+| Models used | DeepSeek V4 Pro / Flash (default heavy/light), Qwen3-VL 235B (vision and computer use), Gemma 4 (free fallback), plus any OpenRouter model (Gemini, GPT, Qwen, GLM, Kimi, Grok, Mistral, Llama, Claude…) |
+| Computer use | Pillow `ImageGrab` screenshots, Windows **UI Automation** (`uiautomation`) for set-of-marks, Win32 `SendInput` via `ctypes`, a `WH_KEYBOARD_LL` hook for the Esc kill switch; `pyautogui` on macOS/Linux |
+| Connectors | **Model Context Protocol** 2025-06-18 (stdio + Streamable HTTP), implemented on the standard library |
 | Tools | `ddgs` + `beautifulsoup4` (web), `playwright` (browser), `python-docx` / `openpyxl` / `fpdf2` (documents), `rich` / `questionary` (CLI) |
 | Packaging | **electron-builder**: NSIS installer (Windows x64), DMG/ZIP (macOS Intel + Apple Silicon). The bridge ships in `extraResources` because Python cannot read files inside `.asar`. |
 | CI/CD | **GitHub Actions** builds Windows and macOS installers on every `v*` tag and attaches them to a GitHub Release |
@@ -138,7 +156,9 @@ docs/                        screenshots, demo video, demo output
 | Component | What it is |
 |---|---|
 | **Electron app**: `main.js`, `preload.js`, `src/app.js`, `index.html`, `styles.css` | The whole desktop UI and process model: setup wizard, chat with streamed tool-call rendering, inline diff view, preview pane, integrated terminal, session browser, theme system, slash commands, attachment handling, bridge supervision with hot-restart and version check. |
-| **Agent bridge**: `bridge/server.py` (~2,600 lines) | The HTTP/SSE server, agent loop, all 20 tool definitions and their implementations, the continuation-nudge mechanism, retry/backoff and the model fallback chain, multi-agent threads, skills hot-loader, and the Playwright browser session manager. |
+| **Agent bridge**: `bridge/server.py` (~3,000 lines) | The HTTP/SSE server, agent loop, all tool definitions and their implementations, the continuation-nudge mechanism, context compaction, watchdog and budgets, retry/backoff and the model fallback chain, multi-agent threads, skills hot-loader, the live-preview file server, and the Playwright browser session manager. |
+| **Computer use**: `bridge/computer_use.py` | Model-agnostic desktop control: capture and set-of-marks, Win32 input, the approval gate and action budget, the Esc kill switch, and the sensitive-input guard. |
+| **MCP client**: `bridge/mcp_client.py` | Stdio and Streamable-HTTP transports, server lifecycle, tool namespacing to OpenAI function names, and result conversion. |
 | **`istkc` package**: `brain.py`, `models.py`, `auth.py`, `chat.py` | Three-layer persistent memory with LLM distillation; multi-provider routing including the Codex OAuth refresh flow; team-token access control. |
 | **Brand & UX** | The animated ASCII/SVG NOVA face (idle/blink/think states), app icon, and the colour themes. |
 | **Packaging & delivery** | electron-builder config, NSIS installer script, macOS after-pack fix, GitHub Actions release pipeline, `launch-nova.bat`, `publish-to-github.bat`. |
@@ -167,7 +187,8 @@ Development was AI-assisted: I designed and directed the work and pair-programme
 1. Open **[Releases](https://github.com/Yinkuz/nova-iot-stkitts/releases)** and download the latest `NOVA Setup x.y.z.exe` (Windows) or `.dmg` (macOS).
 2. Install **Python 3.8+** ([python.org](https://www.python.org/downloads/); on Windows tick *"Add to PATH"*), then the bridge's packages:
    ```powershell
-   pip install openai rich questionary ddgs beautifulsoup4 python-docx openpyxl fpdf2
+   pip install openai rich questionary ddgs beautifulsoup4 python-docx openpyxl fpdf2 pillow
+   pip install uiautomation      # Windows: numbered UI marks for computer use (auto-installed on first use)
    pip install playwright; playwright install chromium   # optional: self-verification tools
    ```
 3. Launch **NOVA** and enter the **team access token** (ask the IOT St. Kitts admin).
@@ -212,6 +233,9 @@ Follow these steps to check the core claims yourself:
 3. **Memory.** Click **🧠 /memory** and **Save now**, start a **+ New Session**, and ask *"what did we build last session?"*
 4. **Model switch.** Open **⚙ /model**, switch between *Auto* and *Manual* routing or change provider, and confirm the badge next to the session title changes.
 5. **Terminal / git.** Open **⌨ /term** and **⎇ /git** in a git repo.
+6. **Live preview (2.0).** After step 1, open **🌐 /preview**. The timer renders inside NOVA. Ask NOVA to change a colour and the preview reloads by itself.
+7. **Computer use (2.0).** Pick a vision model (e.g. *Qwen3 VL 235B*) and send *"Use my computer: open Notepad and write a three-line shopping list."* Expected: the approval card with NOVA's plan. Approve, then watch NOVA minimise itself, show the STOP bar, and work. Press **Esc** at any time to take back control.
+8. **MCP (2.0).** Copy [`docs/mcp.example.json`](docs/mcp.example.json) to `%USERPROFILE%\.iot-st-kitts-code\mcp.json`, edit the paths, run `/mcp reload`, and ask NOVA to use one of the listed tools.
 
 Health check while the app is running: `http://127.0.0.1:7823/health` returns the version, auth state and brain stats.
 
@@ -237,10 +261,13 @@ Health check while the app is running: `http://127.0.0.1:7823/health` returns th
 
 ## 8. Known limitations & roadmap
 
-- The in-app **Preview pane cannot render `file://` pages** (an iframe restriction). It offers *Open in Browser* instead, and NOVA's own headless-browser checks are unaffected.
+Fixed in 2.0: the Preview pane can now show local `file://` projects (live reload), and long tasks have a watchdog, goal checkpoints, compaction and budgets (the planned orchestrator/monitor).
+
+- **Computer use** works on the **primary monitor**. Native Windows apps expose rich UI marks; Chromium/Electron apps expose fewer, so NOVA falls back to the coordinate ruler there. Accuracy depends on the model: GUI-trained vision models (Qwen3-VL, GPT-5.4, Gemini 3.5, GLM-5V) do best.
+- **macOS computer use** needs `pip install pyautogui` plus Screen Recording and Accessibility permissions. It has had less testing than Windows.
+- **MCP**: tools are supported; MCP *prompts*, *resources browsing* and *sampling* are not yet exposed. Servers that need OAuth require a token in `headers`.
 - **macOS builds** are produced by CI but have had less real-world testing than Windows.
 - **Next generation** (in development, not yet in this repo): a CLI agent with saved *provider profiles* for switching between OpenAI, OpenRouter, Gemini, Codex OAuth, Ollama, DeepSeek and GitHub Models.
-- Planned: an orchestrator/monitor agent that watches long tasks and stops the main agent from going back to stale goals.
 
 ---
 

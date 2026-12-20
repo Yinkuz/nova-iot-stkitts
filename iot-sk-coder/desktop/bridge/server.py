@@ -58,7 +58,12 @@ if hasattr(sys.stdout, "reconfigure"):
 from istkc.brain import Brain
 from istkc.auth  import _sha256, _expected_token_hash, _save_auth, is_authenticated, token_configured, token_matches, AUTH_FILE, DATA_DIR
 
+sys.path.insert(0, str(_HERE))          # bridge-local modules
+import computer_use as _cu              # model-agnostic desktop control
+from mcp_client import MCPManager       # MCP connectors (stdio + HTTP)
+
 _brain = Brain()
+_mcp   = MCPManager(DATA_DIR / "mcp.json")
 _lock  = threading.Lock()              # serialise brain writes
 _tl    = threading.local()             # per-thread: sse_cb, model_cfg
 
@@ -248,8 +253,9 @@ def _load_skills() -> int:
 
 
 def _get_tools() -> list:
-    """Return base tools + any loaded skills."""
-    return _BASE_TOOLS + [s["definition"] for s in _skills.values()]
+    """Return base tools + computer use + MCP connector tools + loaded skills."""
+    return (_BASE_TOOLS + _cu.TOOL_DEFS + _mcp.tool_defs()
+            + [s["definition"] for s in _skills.values()])
 
 
 # ── Browser control (Playwright) ─────────────────────────────────────────────
@@ -1023,6 +1029,12 @@ def _resolve(p: str, workspace: str) -> Path:
 
 def _execute_tool(name: str, args: dict, workspace: str) -> str:
     """Run a tool and return the string result (shown to the model as tool output)."""
+
+    # ── Computer use (approval-gated) and MCP connectors ─────────────────────
+    if name in _cu.TOOL_NAMES:
+        return _cu.execute(name, args, getattr(_tl, "sse_cb", None))
+    if _mcp.owns(name):
+        return _mcp.call(name, args)
 
     if name == "read_file":
         path = _resolve(args.get("path", ""), workspace)
@@ -1844,6 +1856,220 @@ def _new_task() -> BgTask:
 
 # ── Request handler ───────────────────────────────────────────────────────────
 
+# ── Long-task reliability helpers (agent loop) ────────────────────────────────
+_SCREEN_TAG = "[NOVA screenshot]"
+_NOTE_TAG   = "[NOVA orchestrator]"
+_VISION_RX  = re.compile(r"(gpt-4o|gpt-4\.1|gpt-5|claude|gemini|gemma-[34]|pixtral|llava|vision|-vl\b|qwen[\w.-]*vl|"
+                         r"qwen3\.[5-9]|qwen4|kimi-k[23]|grok-4|glm-[45]\.?\d*v|seed-|llama-4|mistral-(small|medium|large-4)|ministral)", re.I)
+
+
+def _guess_vision(api_id: str) -> bool:
+    return bool(_VISION_RX.search(api_id or ""))
+
+
+def _msg_chars(m: dict) -> int:
+    n = 0
+    c = m.get("content")
+    if isinstance(c, str):
+        n += len(c)
+    elif isinstance(c, list):
+        for p in c:
+            n += len(p.get("text", "")) if p.get("type") == "text" else 3000
+    for tc in m.get("tool_calls") or []:
+        n += len(tc.get("function", {}).get("arguments", "")) + 40
+    return n
+
+
+def _prune_screens(msgs: list, keep: int = 1) -> list:
+    """Keep only the newest `keep` screenshot images in context."""
+    seen, out = 0, []
+    for m in reversed(msgs):
+        c = m.get("content")
+        if (m.get("role") == "user" and isinstance(c, list) and c and isinstance(c[0], dict)
+                and str(c[0].get("text", "")).startswith(_SCREEN_TAG)):
+            seen += 1
+            if seen > keep:
+                m = {"role": "user", "content": c[0]["text"] + " (older screenshot removed to save context)"}
+        out.append(m)
+    return out[::-1]
+
+
+def _cache_hint(msgs: list, provider: str, api_id: str) -> list:
+    """Provider-neutral prompt caching. OpenAI, DeepSeek, Gemini 2.5+, Grok, Qwen
+    etc. cache stable prefixes automatically; Anthropic-family models on
+    OpenRouter need an explicit cache_control breakpoint on the system prompt."""
+    a = (api_id or "").lower()
+    if provider != "openrouter" or not (a.startswith("anthropic/") or "claude" in a):
+        return msgs
+    if msgs and msgs[0].get("role") == "system" and isinstance(msgs[0].get("content"), str):
+        return [{"role": "system", "content": [{"type": "text", "text": msgs[0]["content"],
+                                                "cache_control": {"type": "ephemeral"}}]}] + msgs[1:]
+    return msgs
+
+
+def _as_text(m: dict, limit: int = 1500) -> str:
+    c = m.get("content")
+    if isinstance(c, list):
+        c = " ".join(p.get("text", "[image]") if p.get("type") == "text" else "[image]" for p in c)
+    c = (c or "")
+    if len(c) > limit:
+        c = c[:limit] + " …"
+    calls = "; ".join(f'{tc["function"]["name"]}({tc["function"].get("arguments", "")[:200]})'
+                      for tc in m.get("tool_calls") or [])
+    return f'{m.get("role")}: {c}' + (f"  ⟶ calls: {calls}" if calls else "")
+
+
+def _compact(msgs: list, ctx_k: int, client, model: str, sse) -> list:
+    """Keep a long tool loop inside the model's context window.
+    Stage 1 trims old tool outputs; stage 2 folds the middle of the task into
+    a progress ledger written by the model itself. Tool-call/result pairs are
+    never split, so the transcript stays valid for every provider."""
+    budget = max(16, int(ctx_k or 128)) * 1000 * 4          # ≈ chars
+    total = sum(_msg_chars(m) for m in msgs)
+    if total < budget * 0.55:
+        return msgs
+    msgs = list(msgs)
+    tool_idx = [i for i, m in enumerate(msgs) if m.get("role") == "tool"]
+    for i in tool_idx[:-8]:
+        c = msgs[i].get("content") or ""
+        if isinstance(c, str) and len(c) > 900:
+            msgs[i] = {**msgs[i], "content": c[:600] + f"\n[… {len(c) - 600} chars trimmed by NOVA to save "
+                                                       "context — re-run the tool if you need it again]"}
+    total = sum(_msg_chars(m) for m in msgs)
+    if total < budget * 0.70:
+        sse({"text": "\n🗜️ Context trimmed (old tool outputs shortened).\n"})
+        return msgs
+
+    # stage 2 — fold everything between the latest real user turn and the last few messages
+    u = max((i for i, m in enumerate(msgs) if m.get("role") == "user" and isinstance(m.get("content"), str)
+             and not m["content"].startswith((_NOTE_TAG, _SCREEN_TAG, "Continue."))), default=0)
+    cut = len(msgs) - 6
+    while cut > u + 1 and msgs[cut].get("role") != "assistant":
+        cut -= 1
+    if cut <= u + 2:
+        return msgs
+    middle = msgs[u + 1:cut]
+    transcript = "\n".join(_as_text(m) for m in middle)[-60_000:]
+    ledger = ""
+    try:
+        r = client.chat.completions.create(
+            model=model, max_tokens=700, temperature=0.1,
+            messages=[{"role": "user", "content":
+                       "You are compacting an AI agent's working transcript. Write a PROGRESS LEDGER "
+                       "(max 250 words) with: Completed steps; Key facts found (exact paths, names, values, "
+                       "errors); Current state; Remaining steps. No preamble.\n\nTRANSCRIPT:\n" + transcript}],
+        )
+        ledger = (r.choices[0].message.content or "").strip()
+    except Exception:
+        pass
+    if not ledger:
+        ledger = "\n".join(_as_text(m, 200) for m in middle)[-4000:]
+    sse({"text": "\n🗜️ Long task — earlier steps compacted into a progress ledger.\n"})
+    note = {"role": "user", "content": f"{_NOTE_TAG} Earlier steps of this task were compacted to save "
+                                       f"context. Progress ledger:\n{ledger}\n\nContinue from here."}
+    return msgs[:u + 1] + [note] + msgs[cut:]
+
+
+def _describe_screen(data_url: str, model_cfg: dict) -> str:
+    """Let a text-only main model 'see': a vision helper model (any OpenRouter
+    VLM, configurable as vision_helper_model) describes the screenshot."""
+    if model_cfg.get("provider") != "openrouter":
+        return ""
+    helper = _load_cfg().get("vision_helper_model") or "qwen/qwen3-vl-235b-a22b-instruct"
+    try:
+        from istkc.models import make_client
+        client = make_client({**model_cfg, "api_id": helper})
+        r = client.chat.completions.create(
+            model=helper, max_tokens=700, temperature=0,
+            messages=[{"role": "user", "content": [
+                {"type": "text", "text":
+                 "Describe this screenshot for an agent that cannot see it. List: the focused app/window; "
+                 "dialogs or popups; important visible text; clickable controls with their numbered mark "
+                 "(red/blue/green tags) or approximate x,y using the magenta edge ruler. Be concise."},
+                {"type": "image_url", "image_url": {"url": data_url}}]}],
+        )
+        return (r.choices[0].message.content or "").strip()
+    except Exception as e:
+        return f"(vision helper unavailable: {e})"
+
+
+def _latest_user_goal(messages: list) -> str:
+    for m in reversed(messages):
+        if m.get("role") != "user":
+            continue
+        c = m.get("content")
+        if isinstance(c, list):
+            c = " ".join(p.get("text", "") for p in c if p.get("type") == "text")
+        c = (c or "").strip()
+        if c and not c.startswith((_NOTE_TAG, _SCREEN_TAG)):
+            return c[:600]
+    return ""
+
+
+# ── Live preview server ───────────────────────────────────────────────────────
+# Serves local files to the in-app Preview pane over http://127.0.0.1 (iframes
+# cannot load file://) and injects a tiny live-reload client into HTML pages.
+# Each served root gets an unguessable token; paths can never escape the root.
+import mimetypes as _mimetypes
+import secrets as _secrets
+from urllib.parse import quote as _quote, unquote as _unquote
+
+_preview_roots: dict[str, Path] = {}
+_PREVIEW_SKIP = {"node_modules", ".git", "__pycache__", ".venv", "venv", ".next", ".cache"}
+_LIVE_RELOAD = (
+    "<script>(()=>{try{const es=new EventSource('/p/%s/__nova_events');"
+    "es.onmessage=e=>{if(e.data==='reload')location.reload()};}catch(e){}})();</script>"
+)
+
+
+def _origin_ok(handler: BaseHTTPRequestHandler) -> bool:
+    """Only the NOVA renderer (file:// → Origin 'null') or local pages may call
+    the sensitive routes — a random website in the user's browser may not."""
+    o = handler.headers.get("Origin")
+    return (not o or o in ("null", "file://")
+            or o.startswith("http://127.0.0.1:") or o.startswith("http://localhost:"))
+
+
+def _preview_register(path_str: str, workspace: str | None, port: int) -> dict:
+    raw = (path_str or "").strip()
+    if raw.lower().startswith("file:"):
+        raw = _unquote(re.sub(r"^file:/{2,3}", "", raw, flags=re.I))
+        if not _IS_WIN and not raw.startswith("/"):
+            raw = "/" + raw
+    p = Path(raw).expanduser()
+    if not p.exists():
+        return {"ok": False, "error": f"not found: {p}"}
+    p = p.resolve()
+    root = p if p.is_dir() else p.parent
+    if workspace:
+        try:
+            ws = Path(workspace).resolve()
+            if ws != Path(ws.anchor) and p.is_relative_to(ws):
+                root = ws
+        except Exception:
+            pass
+    tok = next((t for t, r in _preview_roots.items() if r == root), None) or _secrets.token_urlsafe(9)
+    _preview_roots[tok] = root
+    rel = "" if p == root else p.relative_to(root).as_posix()
+    return {"ok": True, "root": str(root),
+            "url": f"http://127.0.0.1:{port}/p/{tok}/{_quote(rel)}"}
+
+
+def _preview_signature(root: Path) -> tuple:
+    newest, count = 0.0, 0
+    for dirpath, dirnames, filenames in os.walk(root):
+        dirnames[:] = [d for d in dirnames if d not in _PREVIEW_SKIP and not d.startswith(".")]
+        for fn in filenames:
+            count += 1
+            if count > 6000:
+                return (newest, count)
+            try:
+                newest = max(newest, os.stat(os.path.join(dirpath, fn)).st_mtime)
+            except OSError:
+                pass
+    return (newest, count)
+
+
 class Handler(BaseHTTPRequestHandler):
 
     # Silence access logs in production
@@ -2071,8 +2297,100 @@ class Handler(BaseHTTPRequestHandler):
             else:
                 _send_json(self, {"error": "Not found"}, 404)
 
+        # ── /p/<token>/<path> — live preview file server ────────────────────
+        elif route.startswith("/p/"):
+            self._serve_preview(route)
+
+        elif route == "/computer/status":
+            _send_json(self, _cu.SESSION.status())
+
+        elif route == "/mcp/status":
+            _send_json(self, _mcp.status())
+
         else:
             _send_json(self, {"error": "Not found"}, 404)
+
+    # ── Live preview ──────────────────────────────────────────────────────────
+    def _serve_preview(self, route: str) -> None:
+        parts = route.split("/", 3)                 # ['', 'p', token, rel]
+        tok   = parts[2] if len(parts) > 2 else ""
+        rel   = _unquote(parts[3]) if len(parts) > 3 else ""
+        root  = _preview_roots.get(tok)
+        if root is None:
+            self.send_error(404, "Unknown preview root")
+            return
+        if rel == "__nova_events":
+            self._preview_events(root)
+            return
+        try:
+            target = (root / rel).resolve()
+            if target != root and not target.is_relative_to(root):
+                self.send_error(403)
+                return
+        except Exception:
+            self.send_error(400)
+            return
+        if target.is_dir():
+            if rel and not route.endswith("/"):
+                self.send_response(301)
+                self.send_header("Location", route + "/")
+                self.end_headers()
+                return
+            idx = next((target / n for n in ("index.html", "index.htm") if (target / n).exists()), None)
+            if idx is None:
+                items = sorted(target.iterdir(), key=lambda q: (q.is_file(), q.name.lower()))
+                links = "".join(
+                    f'<li><a href="{_quote(q.name)}{"/" if q.is_dir() else ""}">{q.name}{"/" if q.is_dir() else ""}</a></li>'
+                    for q in items if not q.name.startswith("."))
+                data = (f"<!doctype html><meta charset=utf-8><title>{target.name}</title>"
+                        f"<body style='font:14px system-ui;padding:16px'><h3>{target.name}/</h3><ul>{links}</ul>"
+                        + _LIVE_RELOAD % tok + "</body>").encode("utf-8")
+                self._preview_send(data, "text/html; charset=utf-8")
+                return
+            target = idx
+        if not target.is_file():
+            self.send_error(404)
+            return
+        ctype = _mimetypes.guess_type(target.name)[0] or "application/octet-stream"
+        data = target.read_bytes()
+        if ctype == "text/html":
+            text = data.decode("utf-8", "replace")
+            inj  = _LIVE_RELOAD % tok
+            k = text.lower().rfind("</body>")
+            text = (text[:k] + inj + text[k:]) if k >= 0 else (text + inj)
+            data, ctype = text.encode("utf-8"), "text/html; charset=utf-8"
+        elif ctype.startswith("text/") or ctype in ("application/javascript", "application/json"):
+            ctype += "; charset=utf-8"
+        self._preview_send(data, ctype)
+
+    def _preview_send(self, data: bytes, ctype: str) -> None:
+        self.send_response(200)
+        self.send_header("Content-Type", ctype)
+        self.send_header("Content-Length", str(len(data)))
+        self.send_header("Cache-Control", "no-store")
+        self.end_headers()
+        self.wfile.write(data)
+
+    def _preview_events(self, root: Path) -> None:
+        self.send_response(200)
+        self.send_header("Content-Type", "text/event-stream")
+        self.send_header("Cache-Control", "no-cache")
+        self.end_headers()
+        sig, last_ping, t_end = _preview_signature(root), time.time(), time.time() + 1800
+        try:
+            while time.time() < t_end:
+                time.sleep(0.7)
+                now = _preview_signature(root)
+                if now != sig:
+                    sig = now
+                    self.wfile.write(b"data: reload\n\n")
+                    self.wfile.flush()
+                elif time.time() - last_ping > 15:
+                    last_ping = time.time()
+                    self.wfile.write(b": ping\n\n")
+                    self.wfile.flush()
+        except (BrokenPipeError, ConnectionResetError, OSError):
+            pass
 
     # ── POST ──────────────────────────────────────────────────────────────────
     def do_POST(self):
@@ -2179,6 +2497,28 @@ class Handler(BaseHTTPRequestHandler):
             threading.Thread(target=_run, daemon=True).start()
             _send_json(self, {"ok": True, "task_id": task.id})
 
+        # ── Computer use: approval + STOP ────────────────────────────────────
+        elif self.path in ("/computer/approve", "/computer/stop", "/preview/register", "/mcp/reload") \
+                and not _origin_ok(self):
+            _send_json(self, {"ok": False, "error": "forbidden origin"}, 403)
+
+        elif self.path == "/computer/approve":
+            ok = _cu.SESSION.answer(str(body.get("id", "")), bool(body.get("approved")))
+            _send_json(self, {"ok": ok})
+
+        elif self.path == "/computer/stop":
+            _cu.SESSION.stop()
+            _send_json(self, {"ok": True})
+
+        # ── Live preview: register a file/folder → http URL ─────────────────
+        elif self.path == "/preview/register":
+            _send_json(self, _preview_register(body.get("path", ""), body.get("workspace"),
+                                               self.server.server_address[1]))
+
+        # ── MCP connectors: reload mcp.json ──────────────────────────────────
+        elif self.path == "/mcp/reload":
+            _send_json(self, _mcp.load())
+
         else:
             _send_json(self, {"error": "Not found"}, 404)
 
@@ -2229,14 +2569,45 @@ class Handler(BaseHTTPRequestHandler):
 
             current_messages = list(messages)
 
-            for _round in range(25):   # max 25 tool-call rounds (raised from 8 for complex multi-step workflows)
+            # ── Long-task controls ────────────────────────────────────────────
+            cfg_all        = _load_cfg()
+            max_rounds     = max(5, min(int(body.get("max_rounds") or cfg_all.get("max_rounds") or 60), 200))
+            token_budget   = int(cfg_all.get("task_token_budget") or 4_000_000)   # safety net per task
+            ctx_k          = int(body.get("ctx_k") or 128)
+            hint_v         = body.get("supports_vision")
+            supports_vision = bool(hint_v) if hint_v is not None else _guess_vision(api_id)
+            want_usage     = provider in ("openai", "openrouter")
+            goal           = _latest_user_goal(messages)
+            usage_tot      = {"prompt": 0, "completion": 0, "cached": 0}
+            call_sigs: list[str] = []
+            err_streak     = 0
+            last_nudge     = -10
+            wrap_up        = ""          # reason → final summary round without tools
+
+            for _round in range(max_rounds):
+                if not wrap_up:
+                    if _round == max_rounds - 1:
+                        wrap_up = f"the step limit ({max_rounds} rounds) was reached"
+                    elif usage_tot["prompt"] + usage_tot["completion"] > token_budget:
+                        wrap_up = f"the task token budget ({token_budget:,}) was reached"
+                    if wrap_up:
+                        current_messages = current_messages + [{"role": "user", "content":
+                            f"{_NOTE_TAG} Stop working now — {wrap_up}. Do not call tools. Give the user a "
+                            "concise report: what is done, what remains, and how to continue."}]
+
+                current_messages = _prune_screens(current_messages, keep=1)
+                current_messages = _compact(current_messages, ctx_k, client, api_id, sse)
+                send_msgs = _cache_hint(current_messages, provider, api_id)
+
                 kwargs: dict = dict(
                     model      = api_id,
-                    messages   = current_messages,
+                    messages   = send_msgs,
                     stream     = True,
                     max_tokens = 8192,
                 )
-                if supports_tools:
+                if want_usage:
+                    kwargs["stream_options"] = {"include_usage": True}
+                if supports_tools and not wrap_up:
                     kwargs["tools"]       = _get_tools()
                     kwargs["tool_choice"] = "auto"
 
@@ -2245,8 +2616,8 @@ class Handler(BaseHTTPRequestHandler):
                 # Fallback IDs are OpenRouter slugs — only usable on that provider;
                 # sending them to OpenAI/Ollama would just 404 repeatedly.
                 _FALLBACKS = [
-                    "google/gemma-3-27b-it:free",
-                    "mistralai/mistral-7b-instruct:free",
+                    "google/gemma-4-31b-it:free",
+                    "google/gemma-4-26b-a4b-it:free",
                 ] if provider == "openrouter" else []
                 _RETRY_DELAYS = [1, 3, 8]
                 stream = None
@@ -2260,6 +2631,10 @@ class Handler(BaseHTTPRequestHandler):
                     except Exception as _e:
                         _last_exc = _e
                         _msg = str(_e).lower()
+                        if "stream_options" in _msg or "include_usage" in _msg:
+                            kwargs.pop("stream_options", None)
+                            want_usage = False
+                            continue
                         # Capability degradation — the endpoint can't do tools
                         # or images (common on :free OpenRouter endpoints).
                         # Strip the unsupported part and retry instead of
@@ -2272,11 +2647,12 @@ class Handler(BaseHTTPRequestHandler):
                             continue
                         if "image input" in _msg or ("image" in _msg and "support" in _msg):
                             current_messages = _strip_image_parts(current_messages)
-                            kwargs["messages"] = current_messages
+                            kwargs["messages"] = _cache_hint(current_messages, provider, api_id)
+                            supports_vision = False
                             sse({"text": "\n⚠️ This model can't see images — continuing with text only.\n"})
                             continue
                         _status = getattr(getattr(_e, "response", None), "status_code", None)
-                        _transient = _status in (429, 500, 503) or "timeout" in str(_e).lower()
+                        _transient = _status in (429, 500, 502, 503) or "timeout" in str(_e).lower()
                         if not _transient:
                             raise
                 if stream is None:
@@ -2296,6 +2672,12 @@ class Handler(BaseHTTPRequestHandler):
                 finish_reason: str | None     = None
 
                 for chunk in stream:
+                    _u = getattr(chunk, "usage", None)
+                    if _u:
+                        usage_tot["prompt"]     += getattr(_u, "prompt_tokens", 0) or 0
+                        usage_tot["completion"] += getattr(_u, "completion_tokens", 0) or 0
+                        _d = getattr(_u, "prompt_tokens_details", None)
+                        usage_tot["cached"]     += (getattr(_d, "cached_tokens", 0) or 0) if _d else 0
                     if not chunk.choices:
                         continue
                     choice        = chunk.choices[0]
@@ -2322,8 +2704,16 @@ class Handler(BaseHTTPRequestHandler):
                                 if tc.function.arguments:
                                     tool_calls_acc[idx]["args_str"] += tc.function.arguments
 
+                sse({"progress": {"round": _round + 1, "max_rounds": max_rounds,
+                                  "tokens": usage_tot["prompt"] + usage_tot["completion"],
+                                  "cached": usage_tot["cached"], "budget": token_budget}})
+
+                # Some providers report finish_reason "stop" even with tool calls
+                if tool_calls_acc and finish_reason != "tool_calls" and not wrap_up:
+                    finish_reason = "tool_calls"
+
                 # No tool calls → check whether the model paused mid-task before breaking
-                if finish_reason != "tool_calls" or not tool_calls_acc:
+                if finish_reason != "tool_calls" or not tool_calls_acc or wrap_up:
                     # Detect prose that signals the model plans more work but forgot to call
                     # tools. Only the TAIL of the response counts — phrases like "step 2"
                     # or "now I'll" in the middle of a *finished* answer are normal prose,
@@ -2337,7 +2727,7 @@ class Handler(BaseHTTPRequestHandler):
                     ]
                     _tail = full_text.lower()[-300:]
                     _mid_task = bool(full_text) and any(t in _tail for t in _continuation_triggers)
-                    if _mid_task and _round < 20:
+                    if _mid_task and not wrap_up and _round < max_rounds - 3:
                         # Model paused mid-task — nudge it to continue with tools
                         current_messages = current_messages + [
                             {"role": "assistant", "content": full_text or ""},
@@ -2351,10 +2741,14 @@ class Handler(BaseHTTPRequestHandler):
                 # Execute each tool and gather results
                 asst_tool_calls  = []
                 tool_result_msgs = []
+                round_shots: list[tuple[str, str]] = []
+                halted = False
 
                 for idx in sorted(tool_calls_acc.keys()):
                     tc   = tool_calls_acc[idx]
                     name = tc["name"]
+                    if not tc["id"]:
+                        tc["id"] = f"call_{uuid.uuid4().hex[:12]}"
                     try:
                         args = json.loads(tc["args_str"] or "{}")
                     except Exception:
@@ -2366,21 +2760,29 @@ class Handler(BaseHTTPRequestHandler):
                     # Store sse + model_cfg in thread-local so nested tools can use them
                     _tl.sse_cb    = sse
                     _tl.model_cfg = model_cfg
-                    result = _execute_tool(name, args, workspace)
+                    if halted:
+                        result = "Skipped — the user stopped the task."
+                    else:
+                        result = _execute_tool(name, args, workspace)
 
                     # Parse special browser event annotations from the result
                     # These trigger UI updates (screenshot display, preview pane navigation)
                     clean_lines = []
                     for line in result.split('\n'):
                         if line.startswith('SCREENSHOT_B64:'):
-                            sse({"browser_screenshot": line[len('SCREENSHOT_B64:'):]})
-                            clean_lines.append('📸 [screenshot]')
+                            _shot = line[len('SCREENSHOT_B64:'):]
+                            sse({"browser_screenshot": _shot})
+                            round_shots.append((name, _shot))
+                            clean_lines.append('📸 [screenshot attached below]' if supports_vision
+                                               else '📸 [screenshot]')
                         elif line.startswith('PREVIEW_URL:'):
                             sse({"preview_navigate": line[len('PREVIEW_URL:'):]})
                             clean_lines.append(line)  # keep in result for model to read
                         else:
                             clean_lines.append(line)
                     result = '\n'.join(clean_lines)
+                    if name in _cu.TOOL_NAMES and "⛔" in result:
+                        halted = True
 
                     # Send a short preview back to the frontend
                     sse({"tool_result": {
@@ -2391,7 +2793,7 @@ class Handler(BaseHTTPRequestHandler):
                     asst_tool_calls.append({
                         "id":       tc["id"],
                         "type":     "function",
-                        "function": {"name": name, "arguments": tc["args_str"]},
+                        "function": {"name": name, "arguments": tc["args_str"] or "{}"},
                     })
                     tool_result_msgs.append({
                         "role":         "tool",
@@ -2399,18 +2801,74 @@ class Handler(BaseHTTPRequestHandler):
                         "content":      result,
                     })
 
+                    # Watchdog bookkeeping
+                    call_sigs.append(name + ":" + (tc["args_str"] or "")[:400])
+                    err_streak = err_streak + 1 if result.lstrip().startswith(("✗", "Error", "error", "Traceback")) else 0
+
                 # Append the assistant turn (with tool calls) + tool results before looping
                 asst_msg: dict = {
                     "role":       "assistant",
                     "content":    full_text or None,
                     "tool_calls": asst_tool_calls,
                 }
-                current_messages = current_messages + [asst_msg] + tool_result_msgs
+                extra: list[dict] = []
+
+                # Screenshots → the model actually sees them (vision) or gets a
+                # description from a vision helper model (text-only models).
+                if round_shots:
+                    s_name, s_url = round_shots[-1]
+                    if supports_vision:
+                        extra.append({"role": "user", "content": [
+                            {"type": "text", "text": f"{_SCREEN_TAG} Latest screen after {s_name}."},
+                            {"type": "image_url", "image_url": {"url": s_url}}]})
+                    elif s_name in _cu.TOOL_NAMES:
+                        desc = _describe_screen(s_url, model_cfg)
+                        if desc:
+                            extra.append({"role": "user", "content": f"{_SCREEN_TAG} (described by a vision helper — "
+                                                                     f"you cannot see images yourself):\n{desc}"})
+
+                # Watchdog: repeated identical calls / error streaks / goal drift
+                if _round - last_nudge >= 3:
+                    recent = call_sigs[-10:]
+                    looping = next((s for s in set(recent) if recent.count(s) >= 3), None)
+                    if looping:
+                        last_nudge = _round
+                        extra.append({"role": "user", "content":
+                            f"{_NOTE_TAG} You have called `{looping.split(':', 1)[0]}` with identical arguments "
+                            "3+ times — that approach is not working. Step back, re-read the goal, and try a "
+                            "different approach, or explain the blocker to the user."})
+                    elif err_streak >= 4:
+                        last_nudge = _round
+                        extra.append({"role": "user", "content":
+                            f"{_NOTE_TAG} The last {err_streak} tool calls failed. Diagnose the root cause before "
+                            "retrying (read the error, check paths/inputs, try another tool)."})
+                if goal and _round and _round % 8 == 0:
+                    extra.append({"role": "user", "content":
+                        f"{_NOTE_TAG} Checkpoint {_round}/{max_rounds}. The user's goal: «{goal}». "
+                        "Stay on it. If it is complete, verify the result and finish with a short summary."})
+                if halted:
+                    extra.append({"role": "user", "content":
+                        f"{_NOTE_TAG} The user pressed STOP. Do not call any more tools. "
+                        "Briefly report what was done before the stop."})
+                    wrap_up = wrap_up or "the user pressed STOP"
+
+                current_messages = current_messages + [asst_msg] + tool_result_msgs + extra
 
         except Exception as exc:
             sse({"error": str(exc)})
+        finally:
+            # Never leave a computer-use session running after the turn ends
+            if _cu.SESSION.active:
+                _cu.SESSION.active = False
+                try:
+                    sse({"computer_state": {"active": False}})
+                except Exception:
+                    pass
 
-        sse({"done": True})
+        try:
+            sse({"done": True})
+        except Exception:
+            pass
 
     # ── /run task brief ───────────────────────────────────────────────────────
     def _run_brief(self, body: dict) -> None:
@@ -2578,6 +3036,9 @@ class Handler(BaseHTTPRequestHandler):
 
 # Load any skills that exist on disk at startup
 _load_skills()
+
+# Connect MCP servers from ~/.iot-st-kitts-code/mcp.json in the background
+threading.Thread(target=_mcp.load, daemon=True).start()
 
 # Warm the core dependency in the background so the first chat doesn't stall
 # on a pip install (macOS system Python ships without 'openai').

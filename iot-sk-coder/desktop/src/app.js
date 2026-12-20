@@ -45,22 +45,26 @@ const MODELS = {
     { id: 'gpt-4-turbo',  name: 'GPT-4 Turbo  — stable',                api_id: 'gpt-4-turbo' },
   ],
   openrouter: [
-    { id: 'claude-sonnet-4-5', name: 'Claude Sonnet 4.5  — best at code',   api_id: 'anthropic/claude-sonnet-4-5' },
-    { id: 'claude-haiku',      name: 'Claude Haiku 3.5  — fast & cheap',    api_id: 'anthropic/claude-3-5-haiku' },
-    { id: 'claude-opus',       name: 'Claude Opus 4  — most capable',       api_id: 'anthropic/claude-opus-4-5' },
-    { id: 'gemini-flash',      name: 'Gemini 2.0 Flash  — 1M context',      api_id: 'google/gemini-2.0-flash-001' },
-    { id: 'gemma-3-vision',    name: 'Gemma 3 27B  — vision + images 🖼️',   api_id: 'google/gemma-3-27b-it' },
-    { id: 'llama-70b',         name: 'Llama 3.3 70B  — open source',        api_id: 'meta-llama/llama-3.3-70b-instruct' },
-    { id: 'deepseek-v3',       name: 'DeepSeek V3  — strong coder',         api_id: 'deepseek/deepseek-chat' },
-    { id: 'deepseek-v4-flash', name: 'DeepSeek V4 Flash  — fast & smart',    api_id: 'deepseek/deepseek-v4-flash' },
-    { id: 'deepseek-v4-pro',   name: 'DeepSeek V4 Pro  — heavy duty ⚡pair', api_id: 'deepseek/deepseek-v4-pro' },
-    { id: 'mistral-large',     name: 'Mistral Large  — fast & reliable',    api_id: 'mistralai/mistral-large-latest' },
-    { id: 'qwen-coder',        name: 'Qwen 2.5 Coder 32B  — specialised',   api_id: 'qwen/qwen-2.5-coder-32b-instruct' },
-    { id: 'grok-4-1-fast',     name: 'Grok 4.1 Fast  — xAI, speedy',        api_id: 'x-ai/grok-4.1-fast' },
-    { id: 'cobuddy-free',      name: 'CoBuddy Free  — Baidu',                api_id: 'baidu/cobuddy:free' },
-    { id: 'qwen3-coder-flash',    name: 'Qwen3 Coder Flash  — Alibaba, fast',      api_id: 'qwen/qwen3-coder-flash' },
-    { id: 'gemini-3-1-flash-lite', name: 'Gemini 3.1 Flash Lite  — Google, fast',  api_id: 'google/gemini-3.1-flash-lite' },
-    { id: 'gpt-oss-120b',          name: 'GPT OSS 120B  — OpenAI open-source',     api_id: 'openai/gpt-oss-120b' },
+    { id: 'deepseek-v4-pro',   name: 'DeepSeek V4 Pro  — heavy duty ⚡pair',          api_id: 'deepseek/deepseek-v4-pro' },
+    { id: 'deepseek-v4-flash', name: 'DeepSeek V4 Flash  — fast & smart',              api_id: 'deepseek/deepseek-v4-flash' },
+    { id: 'qwen3-vl-235b',     name: 'Qwen3 VL 235B  — computer-use specialist 🖥️',    api_id: 'qwen/qwen3-vl-235b-a22b-instruct' },
+    { id: 'gemini-3-5-flash',  name: 'Gemini 3.5 Flash  — vision + 1M context',        api_id: 'google/gemini-3.5-flash' },
+    { id: 'gemini-3-1-flash-lite', name: 'Gemini 3.1 Flash Lite  — fast vision',      api_id: 'google/gemini-3.1-flash-lite' },
+    { id: 'gpt-5-4-mini',      name: 'GPT-5.4 mini  — OpenAI, vision agent',           api_id: 'openai/gpt-5.4-mini' },
+    { id: 'claude-sonnet-5-5', name: 'Claude Sonnet 5.5  — premium agent',             api_id: 'anthropic/claude-sonnet-5.5' },
+    { id: 'claude-haiku-5-5',  name: 'Claude Haiku 5.5  — fast & cheap',               api_id: 'anthropic/claude-haiku-5.5' },
+    { id: 'qwen3-7-plus',      name: 'Qwen3.7 Plus  — Alibaba, vision, 1M',            api_id: 'qwen/qwen3.7-plus' },
+    { id: 'glm-5v-turbo',      name: 'GLM-5V Turbo  — Z.ai vision agent',              api_id: 'z-ai/glm-5v-turbo' },
+    { id: 'kimi-k3-1-pro',     name: 'Kimi K3.1 Pro  — Moonshot, long tasks',          api_id: 'moonshotai/kimi-k3.1-pro' },
+    { id: 'grok-4-3',          name: 'Grok 4.3  — xAI, 1M context',                    api_id: 'x-ai/grok-4.3' },
+    { id: 'mistral-large-4',   name: 'Mistral Large 4  — EU, vision',                  api_id: 'mistralai/mistral-large-4-0' },
+    { id: 'llama-4-maverick',  name: 'Llama 4 Maverick  — open weights, vision',       api_id: 'meta-llama/llama-4-maverick' },
+    { id: 'gemma-4-free',      name: 'Gemma 4 31B  — FREE, vision 🖼️',                 api_id: 'google/gemma-4-31b-it:free' },
+    { id: 'gemma-3-vision',    name: 'Gemma 3 27B  — vision + images 🖼️',              api_id: 'google/gemma-3-27b-it' },
+    { id: 'qwen3-coder-flash', name: 'Qwen3 Coder Flash  — Alibaba, fast',             api_id: 'qwen/qwen3-coder-flash' },
+    { id: 'gpt-oss-120b',      name: 'GPT OSS 120B  — OpenAI open-source',             api_id: 'openai/gpt-oss-120b' },
+    { id: 'deepseek-v3',       name: 'DeepSeek V3  — strong coder',                    api_id: 'deepseek/deepseek-chat' },
+    { id: 'llama-70b',         name: 'Llama 3.3 70B  — open source',                   api_id: 'meta-llama/llama-3.3-70b-instruct' },
   ],
   ollama: [
     { id: 'llama3.3',      name: 'Llama 3.3 70B  — general purpose',     api_id: 'llama3.3' },
@@ -85,6 +89,8 @@ const COMMANDS = [
   { cmd: '/export',    icon: '📤', desc: 'Export conversation as Markdown file' },
   { cmd: '/help',      icon: '?',  desc: 'Show all available commands' },
   { cmd: '/status',    icon: '📊', desc: 'Show auth, model, and brain stats' },
+  { cmd: '/mcp',       icon: '🔌', desc: 'MCP connectors — status (/mcp reload to reconnect)' },
+  { cmd: '/stop',      icon: '■',  desc: 'Stop computer control immediately' },
 ];
 
 // ══════════════════════════════════════════════════════════════════════════════
@@ -110,23 +116,27 @@ const MODEL_CAPS = {
   'o4-mini':       { ctx: 200,  vision: true,  tools: true,  reasoning: 3, coding: 4, speed: 3, tier: 'flagship' },
   'gpt-4-turbo':   { ctx: 128,  vision: true,  tools: true,  reasoning: 2, coding: 4, speed: 2, tier: 'flagship' },
   // OpenRouter — Anthropic
-  'anthropic/claude-sonnet-4-5': { ctx: 200, vision: true, tools: true, reasoning: 3, coding: 5, speed: 3, tier: 'flagship' },
-  'anthropic/claude-3-5-haiku':  { ctx: 200, vision: true, tools: true, reasoning: 1, coding: 3, speed: 5, tier: 'fast'     },
-  'anthropic/claude-opus-4-5':   { ctx: 200, vision: true, tools: true, reasoning: 3, coding: 5, speed: 2, tier: 'flagship' },
+  'anthropic/claude-sonnet-5.5': { ctx: 1000, vision: true, tools: true, reasoning: 3, coding: 5, speed: 3, tier: 'flagship', gui: 4 },
+  'anthropic/claude-haiku-5.5':  { ctx: 1000, vision: true, tools: true, reasoning: 2, coding: 4, speed: 5, tier: 'fast',     gui: 4 },
   // OpenRouter — Google
-  'google/gemini-2.0-flash-001':  { ctx: 1000, vision: true, tools: true,  reasoning: 1, coding: 3, speed: 5, tier: 'fast'     },
-  'google/gemma-3-27b-it':        { ctx: 131,  vision: true, tools: false, reasoning: 1, coding: 2, speed: 4, tier: 'fast'     },
-  'google/gemini-pro-1.5':        { ctx: 2000, vision: true, tools: true,  reasoning: 2, coding: 3, speed: 3, tier: 'flagship' },
-  'google/gemini-3.1-flash-lite': { ctx: 1000, vision: true, tools: true,  reasoning: 1, coding: 3, speed: 5, tier: 'fast'     },
+  'google/gemini-3.5-flash':      { ctx: 1000, vision: true, tools: true,  reasoning: 2, coding: 4, speed: 4, tier: 'flagship', gui: 4 },
+  'google/gemini-3.1-flash-lite': { ctx: 1000, vision: true, tools: true,  reasoning: 1, coding: 3, speed: 5, tier: 'fast',     gui: 3 },
+  'google/gemma-4-31b-it:free':   { ctx: 262,  vision: true, tools: true,  reasoning: 1, coding: 3, speed: 4, tier: 'fast',     gui: 2 },
+  'google/gemma-3-27b-it':        { ctx: 131,  vision: true, tools: true,  reasoning: 1, coding: 2, speed: 4, tier: 'fast',     gui: 1 },
+  // OpenRouter — vision agents (computer use)
+  'qwen/qwen3-vl-235b-a22b-instruct': { ctx: 262,  vision: true, tools: true, reasoning: 2, coding: 3, speed: 4, tier: 'flagship', gui: 5 },
+  'qwen/qwen3.7-plus':                { ctx: 1000, vision: true, tools: true, reasoning: 2, coding: 4, speed: 4, tier: 'flagship', gui: 4 },
+  'z-ai/glm-5v-turbo':                { ctx: 202,  vision: true, tools: true, reasoning: 2, coding: 4, speed: 3, tier: 'flagship', gui: 4 },
+  'openai/gpt-5.4-mini':              { ctx: 400,  vision: true, tools: true, reasoning: 2, coding: 4, speed: 4, tier: 'fast',     gui: 4 },
+  'moonshotai/kimi-k3.1-pro':         { ctx: 1000, vision: true, tools: true, reasoning: 3, coding: 5, speed: 2, tier: 'flagship', gui: 3 },
+  'x-ai/grok-4.3':                    { ctx: 1000, vision: true, tools: true, reasoning: 2, coding: 4, speed: 4, tier: 'flagship', gui: 3 },
+  'mistralai/mistral-large-4-0':      { ctx: 1000, vision: true, tools: true, reasoning: 2, coding: 4, speed: 3, tier: 'flagship', gui: 2 },
+  'meta-llama/llama-4-maverick':      { ctx: 524,  vision: true, tools: true, reasoning: 1, coding: 3, speed: 4, tier: 'fast',     gui: 2 },
   // OpenRouter — Meta / DeepSeek / Mistral / Qwen / xAI / other
   'meta-llama/llama-3.3-70b-instruct': { ctx: 128, vision: false, tools: true,  reasoning: 1, coding: 3, speed: 3, tier: 'flagship' },
   'deepseek/deepseek-chat':            { ctx: 64,  vision: false, tools: true,  reasoning: 2, coding: 4, speed: 3, tier: 'flagship' },
-  'deepseek/deepseek-v4-pro':          { ctx: 128, vision: false, tools: true,  reasoning: 2, coding: 4, speed: 2, tier: 'flagship' },
-  'deepseek/deepseek-v4-flash':        { ctx: 128, vision: false, tools: true,  reasoning: 1, coding: 3, speed: 5, tier: 'fast'     },
-  'mistralai/mistral-large-latest':    { ctx: 128, vision: false, tools: true,  reasoning: 2, coding: 4, speed: 3, tier: 'flagship' },
-  'qwen/qwen-2.5-coder-32b-instruct':  { ctx: 32,  vision: false, tools: true,  reasoning: 1, coding: 4, speed: 4, tier: 'fast'     },
-  'x-ai/grok-4.1-fast':                { ctx: 131, vision: false, tools: true,  reasoning: 2, coding: 4, speed: 5, tier: 'fast'     },
-  'baidu/cobuddy:free':                { ctx: 32,  vision: false, tools: false, reasoning: 0, coding: 2, speed: 4, tier: 'fast'     },
+  'deepseek/deepseek-v4-pro':          { ctx: 1000, vision: false, tools: true,  reasoning: 2, coding: 4, speed: 2, tier: 'flagship' },
+  'deepseek/deepseek-v4-flash':        { ctx: 1000, vision: false, tools: true,  reasoning: 1, coding: 3, speed: 5, tier: 'fast'     },
   'qwen/qwen3-coder-flash':            { ctx: 128, vision: false, tools: true,  reasoning: 1, coding: 4, speed: 5, tier: 'fast'     },
   'openai/gpt-oss-120b':               { ctx: 128, vision: false, tools: true,  reasoning: 2, coding: 4, speed: 3, tier: 'flagship' },
   // Ollama (local)
@@ -149,7 +159,7 @@ function capsFor(apiId) {
   if (MODEL_CAPS[apiId]) return MODEL_CAPS[apiId];
   const id   = apiId.toLowerCase();
   const caps = { ...DEFAULT_CAPS };
-  if (/(gpt-4o|gpt-4\.1|gpt-5|claude|gemini|gemma-3|pixtral|llava|vision|qwen[\w.-]*-?vl|minicpm-v|phi-4-multimodal)/.test(id)) caps.vision = true;
+  if (/(gpt-4o|gpt-4\.1|gpt-5|claude|gemini|gemma-[34]|pixtral|llava|vision|qwen[\w.-]*-?vl|qwen3\.[5-9]|qwen4|kimi-k[23]|grok-4|glm-[\d.]+v|seed-|llama-4|minicpm-v|phi-4-multimodal)/.test(id)) caps.vision = true;
   if (/(^|\/)o[134]\b|reason|(^|[\/-])r1\b|thinking/.test(id)) caps.reasoning = 3;
   if (/coder|codestral|code(?!x)/.test(id))                    caps.coding = 4;
   if (/mini|flash|lite|haiku|small|tiny|nano|turbo|fast|[3-9]b\b/.test(id)) { caps.speed = 5; caps.tier = 'fast'; }
@@ -159,7 +169,7 @@ function capsFor(apiId) {
 }
 
 // OpenRouter model to fall back to when the active provider has no vision model
-const VISION_FALLBACK = 'google/gemma-3-27b-it';
+const VISION_FALLBACK = 'qwen/qwen3-vl-235b-a22b-instruct';
 
 // ── Task classifier ───────────────────────────────────────────────────────────
 // Pure-heuristic (no LLM call) classification of what the user is asking for,
@@ -167,6 +177,7 @@ const VISION_FALLBACK = 'google/gemma-3-27b-it';
 const _RX_CODE      = /```|\.(py|js|ts|jsx|tsx|rs|go|java|cpp|h|json|ya?ml|html|css|sql|sh|bat|toml)\b|@[\w./\\-]+\.\w{1,6}|(function|class |def |const |import |refactor|debug|stack ?trace|traceback|error:|exception|compil|lint|unit test|pytest|npm |pip |git )/i;
 const _RX_BUILD     = /\b(build|create|implement|write|generate|make|add|fix|update|change|remove|migrate|convert|deploy|install|configure|design|render|style|animate|optimi[sz]e|test|run|landing|page|component|api|script|server|app|game|dashboard|signature|document|report|spreadsheet|excel|pdf)\b/i;
 const _RX_REASONING = /(why|root cause|architect|trade-?offs?|design decision|prove|derive|complexit|algorithm|optimal|strateg|plan (out|the)|think (deeply|through)|race condition|deadlock|memory leak|performance (issue|problem)|security (audit|review)|step[- ]by[- ]step analysis)/i;
+const _RX_COMPUTER  = /(computer use|on my (computer|screen|desktop|pc|laptop)|control (my|the) (computer|screen|mouse|pc)|use my (computer|mouse)|desktop app|native app|(open|use|in) (notepad|excel|word|outlook|powerpoint|paint|calculator|file explorer|settings|control panel|photoshop|teams)\b|click (on )?the .+ (button|icon|menu))/i;
 const _RX_RESEARCH  = /(search|look up|latest|current version|news|docs? for|documentation|release notes|changelog|compare .+ (vs|versus|with)|research|find out|what'?s new|https?:\/\/)/i;
 
 /**
@@ -182,7 +193,8 @@ function classifyTask(text = '', attachments = []) {
     tools:       false,
     longContext: false,
   };
-  const wantsAction   = _RX_BUILD.test(t) || needs.coding;
+  const wantsComputer = _RX_COMPUTER.test(t);
+  const wantsAction   = _RX_BUILD.test(t) || needs.coding || wantsComputer;
   const wantsResearch = _RX_RESEARCH.test(t);
   needs.tools = wantsAction || wantsResearch;
 
@@ -190,7 +202,8 @@ function classifyTask(text = '', attachments = []) {
   needs.longContext = (estimateTokens(state.messages) + Math.round((text.length + attachChars) / 4)) > 48_000;
 
   let type = 'general';
-  if      (needs.vision)                       type = 'vision';
+  if      (wantsComputer)                      type = 'computer';
+  else if (needs.vision)                       type = 'vision';
   else if (needs.reasoning && !wantsAction)    type = 'reasoning';
   else if (needs.coding || wantsAction)        type = 'coding';
   else if (wantsResearch)                      type = 'research';
@@ -210,6 +223,7 @@ function scoreModel(apiId, task) {
     case 'reasoning': s = caps.reasoning * 4 + caps.coding * 2;                  break;
     case 'research':  s = (caps.tools ? 6 : 0) + caps.speed * 2 + caps.reasoning;break;
     case 'vision':    s = caps.coding * 2 + caps.reasoning + caps.speed;         break;
+    case 'computer':  s = (caps.vision ? 8 : 0) + (caps.tools ? 8 : -20) + (caps.gui || 0) * 3 + caps.reasoning * 2 + caps.speed; break;
     default:          s = caps.coding * 2 + caps.reasoning * 2 + caps.speed;     break;
   }
   if (task.needs.tools && !caps.tools)  s -= 8;   // agentic task on a tool-less model is crippling
@@ -234,6 +248,7 @@ const _ROUTE_REASONS = {
   reasoning: 'deep-reasoning task → reasoner model',
   research:  'research task → tool-capable fast model',
   vision:    'image attached → vision model',
+  computer:  'computer-use task → vision agent model',
   general:   'general task',
 };
 
@@ -274,7 +289,7 @@ function routeModel(text = '', mode = 'auto', attachments = []) {
   // No candidate can see the attached images → cross-catalogue vision fallback
   if (!scored.length) {
     if (cfg.provider === 'openrouter') {
-      return { ...cfg, api_id: VISION_FALLBACK, display: 'Gemma 3 🖼️ vision', routeReason: _ROUTE_REASONS.vision };
+      return { ...cfg, api_id: VISION_FALLBACK, display: 'Qwen3 VL 🖼️ vision', routeReason: _ROUTE_REASONS.vision };
     }
     return { ...cfg, routeReason: '' };   // keep user's model; image binary is stripped downstream
   }
@@ -906,7 +921,9 @@ async function streamChat(messages, modelCfg, onChunk, onDone, onError, signal, 
         workspace: state.workspace || undefined,
         use_tools: opts.useTools !== false,
         // Registry-driven hint so the bridge doesn't guess tool support by provider
-        supports_tools: capsFor(modelCfg?.api_id).tools,
+        supports_tools:  capsFor(modelCfg?.api_id).tools,
+        supports_vision: capsFor(modelCfg?.api_id).vision,
+        ctx_k:           capsFor(modelCfg?.api_id).ctx,
       }),
       signal,  // AbortController signal — undefined = no cancellation
     });
@@ -931,8 +948,11 @@ async function streamChat(messages, modelCfg, onChunk, onDone, onError, signal, 
         let json;
         try { json = JSON.parse(part.slice(6)); }
         catch { continue; }   // one malformed event must not kill the stream
-        if (json.error)            { onError(json.error); return; }
-        if (json.done)             { onDone(fullText);     return; }
+        if (json.error)            { hideTaskProgress(); onError(json.error); return; }
+        if (json.done)             { hideTaskProgress(); onDone(fullText);     return; }
+        if (json.computer_approval) { showComputerApproval(json.computer_approval); }
+        if (json.computer_state)    { setComputerState(json.computer_state); }
+        if (json.progress)          { updateTaskProgress(json.progress); }
         if (json.text)             { fullText += json.text; onChunk(json.text, fullText); }
         if (json.tool_call)        { onToolEvent?.({ type: 'call',     ...json.tool_call });     }
         if (json.tool_result)      { onToolEvent?.({ type: 'result',   ...json.tool_result });   }
@@ -941,8 +961,10 @@ async function streamChat(messages, modelCfg, onChunk, onDone, onError, signal, 
         if (json.preview_navigate)   { navigatePreview(json.preview_navigate); }
       }
     }
+    hideTaskProgress();
     onDone(fullText);
   } catch (err) {
+    hideTaskProgress();
     if (err.name === 'AbortError') {
       // User clicked Stop — emit whatever we have so far (partial is fine)
       onDone(fullText);
@@ -2170,12 +2192,17 @@ function renderToolEvent(card, evt) {
       spawn_agent:        '🤖',
       agent_status:       '📡',
       agent_result:       '✅',
+      computer_begin:     '🖥️',
+      computer:           '🖱️',
+      computer_end:       '🏁',
     };
     const icon    = TOOL_ICONS[evt.name] || '🔧';
     const argsStr = (() => {
       // Show path/command/url, not full file content
       const a = evt.args || {};
-      const label = a.path || a.command || a.url || a.query || a.selector || a.pattern || '';
+      const label = a.path || a.command || a.url || a.query || a.selector || a.pattern
+        || (evt.name === 'computer' ? [a.action, a.mark != null ? '#' + a.mark : '', a.keys || a.app || (a.text ? '“' + a.text + '”' : '')].filter(Boolean).join(' ') : '')
+        || a.goal || '';
       return label ? escapeHtml(String(label).slice(0, 60)) : '';
     })();
     const row = document.createElement('div');
@@ -2580,11 +2607,21 @@ function navigatePreview(url) {
   if (col && !col.classList.contains('open')) col.classList.add('open');
   if (urlInput) urlInput.value = url;
 
-  // file:// URLs cannot load inside an Electron iframe (sandbox restriction).
-  // Show a friendly placeholder with an "Open in Browser" shortcut instead.
-  if (url.startsWith('file://') || url.startsWith('file:///')) {
-    frame.src = 'about:blank';
-    _showPreviewFilePlaceholder(url);
+  // Local files (file:// URLs or plain paths) can't load in an iframe, so the
+  // bridge serves them over http://127.0.0.1 with live reload on every save.
+  if (/^file:/i.test(url) || /^[a-zA-Z]:[\\/]/.test(url) || url.startsWith('/') || url.startsWith('\\\\')) {
+    _hidePreviewFilePlaceholder();
+    api('/preview/register', { path: url, workspace: state.workspace || null })
+      .then(r => {
+        if (r?.ok) {
+          frame.src = r.url;
+          if (urlInput) urlInput.value = r.url;
+        } else {
+          frame.src = 'about:blank';
+          _showPreviewFilePlaceholder(url);
+        }
+      })
+      .catch(() => { frame.src = 'about:blank'; _showPreviewFilePlaceholder(url); });
   } else {
     _hidePreviewFilePlaceholder();
     frame.src = url;
@@ -2634,7 +2671,7 @@ function initPreview() {
 
   const navigate = () => {
     const url = urlInput?.value.trim();
-    if (url && frame) frame.src = url;
+    if (url && frame) navigatePreview(url);
   };
 
   goBtn?.addEventListener('click',  navigate);
@@ -2660,6 +2697,124 @@ function initPreview() {
       togglePreview();
     }
   });
+}
+
+// ══════════════════════════════════════════════════════════════════════════════
+// COMPUTER USE — approval card · STOP control · live state
+// ══════════════════════════════════════════════════════════════════════════════
+
+function closeComputerApproval() {
+  document.getElementById('cu-approval')?.remove();
+}
+
+function showComputerApproval(req) {
+  closeComputerApproval();
+  const ov = document.createElement('div');
+  ov.id = 'cu-approval';
+  ov.className = 'cu-overlay';
+  const apps = (req.apps || []).length
+    ? `<div class="cu-apps">Apps: ${req.apps.map(a => `<span>${escapeHtml(a)}</span>`).join('')}</div>` : '';
+  ov.innerHTML = `
+    <div class="cu-card" role="dialog" aria-modal="true" aria-labelledby="cu-title">
+      <div class="cu-badge">COMPUTER USE · approval needed</div>
+      <h3 id="cu-title">NOVA wants to control your screen</h3>
+      <p class="cu-goal">${escapeHtml(req.goal || '')}</p>
+      <ol class="cu-plan">${(req.plan || []).map(p => `<li>${escapeHtml(p)}</li>`).join('')}</ol>
+      ${apps}
+      <ul class="cu-rules">
+        <li>NOVA minimises itself while it works. Press <kbd>Esc</kbd> or click <b>STOP</b> to take control back instantly.</li>
+        <li>Up to ${req.budget || 80} actions. NOVA will not type passwords or payment details.</li>
+        <li>Avoid using the mouse and keyboard until NOVA hands the screen back.</li>
+      </ul>
+      <div class="cu-actions">
+        <button class="cu-deny"    type="button">Decline</button>
+        <button class="cu-approve" type="button">Approve &amp; start</button>
+      </div>
+    </div>`;
+  document.body.appendChild(ov);
+  const answer = (approved) => {
+    closeComputerApproval();
+    api('/computer/approve', { id: req.id, approved }).catch(() => {});
+    if (!approved) addMessage('system-note', 'Computer control declined.');
+  };
+  ov.querySelector('.cu-approve').addEventListener('click', () => answer(true));
+  ov.querySelector('.cu-deny').addEventListener('click', () => answer(false));
+  ov.addEventListener('keydown', (e) => { if (e.key === 'Escape') answer(false); });
+  ov.querySelector('.cu-approve').focus();
+  window.electronAPI?.notify?.('NOVA needs your approval', 'NOVA wants to control your computer: ' + (req.goal || ''));
+}
+
+function stopComputerUse() {
+  api('/computer/stop', {}).catch(() => {});
+  setComputerState({ active: false });
+}
+
+function setComputerState(st) {
+  let bar = document.getElementById('cu-live-bar');
+  if (st.active) {
+    if (!bar) {
+      bar = document.createElement('div');
+      bar.id = 'cu-live-bar';
+      bar.innerHTML = `<span class="cu-dot"></span><span class="cu-live-text"></span>
+        <button type="button" class="cu-stop-btn">■ STOP <kbd>Esc</kbd></button>`;
+      bar.querySelector('.cu-stop-btn').addEventListener('click', stopComputerUse);
+      document.body.appendChild(bar);
+    }
+    bar.querySelector('.cu-live-text').textContent =
+      'NOVA is controlling your computer' + (st.last ? ' — ' + st.last : '') +
+      (st.actions != null ? `  (${st.actions} actions)` : '');
+  } else {
+    bar?.remove();
+    closeComputerApproval();
+  }
+  window.electronAPI?.computerSession?.({ active: !!st.active, goal: st.goal || '', last: st.last || '' });
+}
+
+// Esc inside NOVA also stops (the global Esc hotkey lives in the main process)
+document.addEventListener('keydown', (e) => {
+  if (e.key === 'Escape' && document.getElementById('cu-live-bar')) stopComputerUse();
+});
+window.electronAPI?.onComputerStopped?.(() => setComputerState({ active: false }));
+
+// ── Long-task progress chip (round · tokens) ──────────────────────────────────
+function updateTaskProgress(p) {
+  let chip = document.getElementById('task-progress-chip');
+  if (!chip) {
+    const anchor = document.getElementById('ctx-token-count');
+    if (!anchor) return;
+    chip = document.createElement('span');
+    chip.id = 'task-progress-chip';
+    anchor.insertAdjacentElement('afterend', chip);
+  }
+  const k = (n) => n >= 1e6 ? (n / 1e6).toFixed(2) + 'M' : n >= 1000 ? (n / 1000).toFixed(1) + 'K' : String(n);
+  chip.textContent = `step ${p.round}/${p.max_rounds}` + (p.tokens ? ` · ${k(p.tokens)} tok` : '') +
+                     (p.cached ? ` · ${k(p.cached)} cached` : '');
+  chip.title = `Agent loop round ${p.round} of ${p.max_rounds}. Task token budget: ${k(p.budget || 0)}.`;
+  chip.style.display = '';
+}
+
+function hideTaskProgress() {
+  const chip = document.getElementById('task-progress-chip');
+  if (chip) chip.style.display = 'none';
+}
+
+// ── /mcp — connector status ───────────────────────────────────────────────────
+async function showMcpStatus(reload = false) {
+  addMessage('system-note', reload ? 'Reconnecting MCP servers…' : 'Checking MCP connectors…');
+  const st = await api(reload ? '/mcp/reload' : '/mcp/status', reload ? {} : null).catch(e => ({ error: e.message }));
+  if (st.error) { addMessage('system-note', 'MCP: ' + st.error); return; }
+  const rows = (st.servers || []).map(s => {
+    const icon = { ready: '🟢', error: '🔴', disabled: '⚪', starting: '🟡' }[s.state] || '⚪';
+    const tools = s.tools?.length ? ` — ${s.tools.length} tools: ${s.tools.slice(0, 8).join(', ')}${s.tools.length > 8 ? '…' : ''}` : '';
+    return `${icon} **${s.name}** (${s.state})${tools}${s.error ? `\n   ⚠ ${s.error}` : ''}`;
+  });
+  addMessage('nova',
+    `**MCP connectors**\nConfig: \`${st.config}\`\n\n` +
+    (rows.length ? rows.join('\n') : '_No servers configured yet._') +
+    `\n\nAdd servers to the config in the standard format, e.g.\n` +
+    '```json\n{\n  "mcpServers": {\n    "filesystem": { "command": "npx", "args": ["-y", "@modelcontextprotocol/server-filesystem", "C:/work"] },\n' +
+    '    "remote":     { "url": "https://example.com/mcp", "headers": { "Authorization": "Bearer ${MY_TOKEN}" } }\n  }\n}\n```\n' +
+    'Then run `/mcp reload`. `${VAR}` placeholders are read from environment variables, so secrets stay out of the file.');
 }
 
 function buildSystemPrompt(activeModel = null) {
@@ -2751,6 +2906,20 @@ This footer is your own memory aid. On every follow-up turn, check your most rec
 | spawn_agent        | Spawn a background sub-agent for a long-running task; returns immediately with an agent_id |
 | agent_status       | Check progress and recent activity of a spawned agent |
 | agent_result       | Get the final result of a completed agent |
+| computer_begin     | Ask the user to approve a computer-use plan (REQUIRED before any screen control) |
+| computer           | Screen control: screenshot, click/double/right-click (by mark or x,y), type, key, scroll, drag, wait, launch app |
+| computer_end       | Hand the screen back to the user with a summary |
+| mcp_<server>_<tool>| Tools from the user's MCP connectors (databases, SaaS apps, internal APIs) — use them when relevant |
+
+## Computer use — operating desktop apps
+Use it only when the task needs a real desktop app or GUI and no better tool exists (files → read/write tools, websites → browser_* tools, shell → run_command).
+1. Call **computer_begin** with a clear goal and a 3-8 step plan. Wait for the result — the user must approve.
+2. Each **computer** action returns a fresh screenshot plus numbered **marks** for clickable controls. Click by \`mark\` whenever one fits; otherwise use x,y in screenshot pixels (magenta ruler on the edges).
+3. Prefer keyboard shortcuts (\`win+r\`, \`ctrl+s\`, \`alt+tab\`, \`ctrl+l\`) and \`launch\` (e.g. app "notepad", "calc", "ms-settings:") over hunting for icons.
+4. After every action, check the new screenshot: did it do what you expected? If not, adapt — don't repeat the same click blindly.
+5. **Never** type passwords, payment cards, bank details, or one-time codes, and never approve purchases, deletions, or sends the user didn't ask for. Pause and ask the user to do that part.
+6. If the result says the user pressed STOP, stop immediately and report.
+7. Always finish with **computer_end** and a one-line summary.
 
 ## Coding workflow
 1. read_file first — always check current state before editing
@@ -2768,6 +2937,7 @@ This footer is your own memory aid. On every follow-up turn, check your most rec
 ## Games & interactive demos — always single-file HTML
 For ANY game, demo, visualisation, or interactive tool:
 - Build as ONE self-contained HTML file (all JS + CSS inline) — no server needed
+- The in-app Preview pane serves local files over http with **live reload** — after write_file, every later save refreshes the preview automatically
 - write_file the HTML, then browser_open the file:// URL directly (e.g. \`file:///${(state.paths.desktopDir || 'C:/Users/IOT/IOT-SK-CLI/iot-sk-coder/desktop').replace(/\\\\/g, '/')}/game.html\`)
 - NEVER start a local server (Flask, http.server, node http) for a self-contained HTML file — open it via file:// instead
 - NEVER assume a port — if a server IS needed for a different reason, read its stdout to find the actual bound port
@@ -3053,6 +3223,8 @@ async function handleCommand(cmd) {
     case '/export':    return exportConversation();
     case '/help':      return showHelp();
     case '/status':    return showStatus();
+    case '/mcp':       return showMcpStatus(parts[1] === 'reload');
+    case '/stop':      return stopComputerUse();
     default:
       addMessage('system-note', `Unknown command: ${verb}. Type /help for the list.`);
   }
