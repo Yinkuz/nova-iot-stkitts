@@ -56,6 +56,19 @@ config.json
 *.p12
 *.pfx
 secrets/
+.env.*
+iot-sk-coder/istkc/team_token.sha256
+
+# ── Runtime artefacts (agent screenshots, logs, scratch builds) ───────────────
+iot-sk-coder/desktop/bridge/screenshots/
+*.log
+bridge_out.txt
+
+# ── Local-only work kept out of this repo ─────────────────────────────────────
+nova2/
+nova3/
+openclaude-main/
+pi-main/
 
 # ── IDE ───────────────────────────────────────────────────────────────────────
 .vscode/

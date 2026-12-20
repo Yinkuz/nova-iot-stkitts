@@ -6,9 +6,17 @@ Access model
 Two-layer gate so only IOT St. Kitts employees can use the tool:
 
   Layer 1 — Team token
-    The IT admin distributes a shared ISTKC_TEAM_TOKEN (set in iot-sk-coder.bat
-    or as an environment variable).  On first run the user is prompted for this
-    token; it is stored hashed in ~/.iot-st-kitts-code/auth.json.
+    The IT admin generates a team token with scripts/set-team-token.py and
+    shares it with staff out-of-band.  The token itself is NEVER stored in
+    source control or shipped in the app — only its SHA-256 hash, resolved from
+    (in order):
+        1. ISTKC_TEAM_TOKEN_SHA256 environment variable
+        2. ISTKC_TEAM_TOKEN environment variable (hashed at runtime)
+        3. istkc/team_token.sha256 — written by the admin script locally, or by
+           CI from the NOVA_TEAM_TOKEN_SHA256 repository secret (git-ignored)
+    If none is configured, access is denied (fail closed).  A user's verified
+    token is stored hashed in ~/.iot-st-kitts-code/auth.json, and rotating the
+    team token invalidates every existing session.
 
   Layer 2 — API key
     The user's own OpenAI / OpenRouter API key is validated with a live call.
@@ -19,6 +27,7 @@ Auth state expires after 30 days so keys are re-validated periodically.
 from __future__ import annotations
 
 import hashlib
+import hmac
 import json
 import os
 import time
@@ -38,9 +47,9 @@ from .brain import DATA_DIR
 AUTH_FILE   = DATA_DIR / "auth.json"
 _TTL_SECS   = 30 * 24 * 3600          # 30-day re-validation window
 
-# Admin sets this in iot-sk-coder.bat or CI environment.
-# Default team token distributed to all IOT St. Kitts employees.
-_DEFAULT_TEAM_TOKEN = "ISTKC-REDACTED"
+# Hash file produced by scripts/set-team-token.py (local) or CI (release builds).
+# Git-ignored: the repository never contains the token or its hash.
+_HASH_FILE = Path(__file__).with_name("team_token.sha256")
 
 _Q_STYLE = QStyle([
     ("qmark",       "fg:cyan bold"),
@@ -72,9 +81,29 @@ def _save_auth(data: dict) -> None:
 
 
 def _expected_token_hash() -> str:
-    """Hash of the team token the admin distributed."""
-    tok = os.environ.get("ISTKC_TEAM_TOKEN", _DEFAULT_TEAM_TOKEN)
-    return _sha256(tok)
+    """SHA-256 of the configured team token, or "" when none is configured."""
+    h = os.environ.get("ISTKC_TEAM_TOKEN_SHA256", "").strip().lower()
+    if h:
+        return h
+    tok = os.environ.get("ISTKC_TEAM_TOKEN", "").strip()
+    if tok:
+        return _sha256(tok)
+    try:
+        return _HASH_FILE.read_text("utf-8").strip().lower()
+    except OSError:
+        return ""
+
+
+def token_configured() -> bool:
+    return len(_expected_token_hash()) == 64
+
+
+def token_matches(token: str) -> bool:
+    """Constant-time check of a user-entered token against the configured hash."""
+    expected = _expected_token_hash()
+    if len(expected) != 64 or not token:
+        return False
+    return hmac.compare_digest(_sha256(token.strip()), expected)
 
 
 # ── Public API ────────────────────────────────────────────────────────────────
@@ -86,7 +115,9 @@ def is_authenticated() -> bool:
         return False
     if time.time() - auth.get("ts", 0) > _TTL_SECS:
         return False
-    return True
+    # Session must belong to the *current* team token — rotation revokes it.
+    expected = _expected_token_hash()
+    return len(expected) == 64 and hmac.compare_digest(auth.get("token_hash", ""), expected)
 
 
 def ensure_access(console=None) -> bool:
@@ -119,13 +150,17 @@ def ensure_access(console=None) -> bool:
     expected = _expected_token_hash()
     stored   = auth.get("token_hash", "")
 
-    if stored != expected:
+    if not token_configured():
+        con.print("[bold red][X]  No team token is configured for this build.  Contact your IT admin.[/bold red]\n")
+        return False
+
+    if not hmac.compare_digest(stored, expected):
         entered = questionary.password(
             "Team access token:", style=_Q_STYLE,
         ).ask()
         if not entered:
             return False
-        if _sha256(entered.strip()) != expected:
+        if not token_matches(entered):
             con.print("[bold red][X]  Invalid team token.  Contact your IT admin.[/bold red]\n")
             return False
         auth["token_hash"] = _sha256(entered.strip())

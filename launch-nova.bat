@@ -66,7 +66,9 @@ if not exist "%SHORTCUT%" (
 :: ── 7. Launch NOVA ────────────────────────────────────────────────────────
 echo  Launching NOVA...
 echo.
-set ISTKC_TEAM_TOKEN=ISTKC-REDACTED
+if not exist "%ROOT%iot-sk-coder\istkc\team_token.sha256" if not defined ISTKC_TEAM_TOKEN_SHA256 if not defined ISTKC_TEAM_TOKEN (
+    echo  [!] No team token configured. Admin: run  python scripts\set-team-token.py
+)
 set PYTHONIOENCODING=utf-8
 cd /d "%APP_DIR%"
 node_modules\.bin\electron.cmd .

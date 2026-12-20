@@ -5,7 +5,7 @@ REM  IOT St. Kitts Engineering  ·  Not for public distribution
 REM ══════════════════════════════════════════════════════════════════════════════
 REM
 REM  ADMIN SETUP:
-REM    1. Set ISTKC_TEAM_TOKEN below to a secret known only to your team.
+REM    1. Run  python scripts\set-team-token.py  once to configure the team token.
 REM       Employees must enter this token on first use.  Change it to revoke
 REM       access for everyone (they'll be prompted again on next launch).
 REM    2. Distribute this .bat file — and ONLY this file — to authorised staff.
@@ -15,8 +15,7 @@ REM  If the Rust binary has been built (scripts\build.ps1), it is preferred.
 REM  Otherwise the Python front-end runs immediately with no extra build step.
 REM ══════════════════════════════════════════════════════════════════════════════
 
-REM ── Admin: change this token before distributing to your team ────────────────
-if not defined ISTKC_TEAM_TOKEN set "ISTKC_TEAM_TOKEN=ISTKC-REDACTED"
+REM ── Team token: configured via scripts\set-team-token.py (never hard-coded) ──
 
 REM ── UTF-8 so NOVA's box-drawing animation renders correctly ──────────────────
 chcp 65001 >nul 2>nul

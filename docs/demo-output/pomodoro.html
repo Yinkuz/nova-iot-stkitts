@@ -1,0 +1,747 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Island Focus — Pomodoro Timer</title>
+<style>
+  /* ===== RESET & BASE ===== */
+  *, *::before, *::after { box-sizing: border-box; margin: 0; padding: 0; }
+
+  body {
+    font-family: 'Inter', -apple-system, BlinkMacSystemFont, 'Segoe UI', system-ui, sans-serif;
+    min-height: 100vh;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    background:
+      radial-gradient(ellipse at 20% 20%, rgba(0, 229, 255, 0.08) 0%, transparent 60%),
+      radial-gradient(ellipse at 80% 80%, rgba(0, 229, 255, 0.05) 0%, transparent 60%),
+      radial-gradient(ellipse at 50% 0%, rgba(0, 30, 60, 0.6) 0%, transparent 70%),
+      #0a0e17;
+    background-attachment: fixed;
+    overflow: hidden;
+  }
+
+  /* ===== FLOATING ORBS (ambient) ===== */
+  .orb {
+    position: fixed;
+    border-radius: 50%;
+    filter: blur(80px);
+    pointer-events: none;
+    z-index: 0;
+  }
+  .orb-1 {
+    width: 500px; height: 500px;
+    background: rgba(0, 229, 255, 0.06);
+    top: -150px; left: -100px;
+    animation: floatOrb 18s ease-in-out infinite alternate;
+  }
+  .orb-2 {
+    width: 400px; height: 400px;
+    background: rgba(0, 200, 230, 0.04);
+    bottom: -100px; right: -80px;
+    animation: floatOrb 22s ease-in-out infinite alternate-reverse;
+  }
+  .orb-3 {
+    width: 300px; height: 300px;
+    background: rgba(0, 180, 220, 0.03);
+    top: 50%; left: 50%;
+    transform: translate(-50%, -50%);
+    animation: floatOrb 14s ease-in-out infinite alternate;
+  }
+
+  @keyframes floatOrb {
+    0%   { transform: translate(0, 0) scale(1); }
+    100% { transform: translate(60px, -40px) scale(1.15); }
+  }
+
+  /* ===== GLASS CARD ===== */
+  .card {
+    position: relative;
+    z-index: 1;
+    width: 440px;
+    max-width: 92vw;
+    padding: 44px 36px 38px;
+    background: rgba(12, 18, 30, 0.55);
+    backdrop-filter: blur(24px) saturate(1.4);
+    -webkit-backdrop-filter: blur(24px) saturate(1.4);
+    border-radius: 32px;
+    border: 1px solid rgba(0, 229, 255, 0.12);
+    box-shadow:
+      0 8px 48px rgba(0, 0, 0, 0.45),
+      inset 0 1px 0 rgba(255, 255, 255, 0.04);
+    text-align: center;
+  }
+
+  /* ===== HEADER ===== */
+  .logo {
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    gap: 10px;
+    margin-bottom: 8px;
+  }
+  .logo-icon {
+    width: 28px; height: 28px;
+    border-radius: 8px;
+    background: linear-gradient(135deg, #00e5ff, #00b8d4);
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    font-size: 16px;
+    color: #0a0e17;
+    font-weight: 700;
+  }
+  .logo-text {
+    font-size: 18px;
+    font-weight: 600;
+    letter-spacing: -0.02em;
+    background: linear-gradient(135deg, #f0f4f8 0%, #a0b8d0 100%);
+    -webkit-background-clip: text;
+    -webkit-text-fill-color: transparent;
+    background-clip: text;
+  }
+
+  .subtitle {
+    font-size: 12px;
+    font-weight: 400;
+    color: rgba(160, 184, 208, 0.5);
+    letter-spacing: 0.3em;
+    text-transform: uppercase;
+    margin-bottom: 28px;
+  }
+
+  /* ===== MODE TOGGLE ===== */
+  .mode-toggle {
+    display: flex;
+    gap: 6px;
+    background: rgba(0, 0, 0, 0.3);
+    border-radius: 14px;
+    padding: 4px;
+    margin-bottom: 28px;
+    border: 1px solid rgba(255, 255, 255, 0.04);
+  }
+  .mode-btn {
+    flex: 1;
+    padding: 10px 16px;
+    border: none;
+    border-radius: 11px;
+    background: transparent;
+    color: rgba(160, 184, 208, 0.5);
+    font-size: 13px;
+    font-weight: 500;
+    cursor: pointer;
+    transition: all 0.3s ease;
+    letter-spacing: 0.02em;
+  }
+  .mode-btn.active {
+    background: rgba(0, 229, 255, 0.12);
+    color: #00e5ff;
+    box-shadow: 0 0 20px rgba(0, 229, 255, 0.08);
+  }
+  .mode-btn:not(.active):hover {
+    color: rgba(160, 184, 208, 0.8);
+  }
+
+  /* ===== TIMER RING ===== */
+  .timer-container {
+    position: relative;
+    width: 260px;
+    height: 260px;
+    margin: 0 auto 24px;
+  }
+
+  .timer-ring-svg {
+    width: 100%;
+    height: 100%;
+    transform: rotate(-90deg);
+  }
+
+  .timer-ring-bg {
+    fill: none;
+    stroke: rgba(255, 255, 255, 0.04);
+    stroke-width: 4;
+  }
+
+  .timer-ring-progress {
+    fill: none;
+    stroke: #00e5ff;
+    stroke-width: 4;
+    stroke-linecap: round;
+    stroke-dasharray: 754;
+    stroke-dashoffset: 0;
+    transition: stroke-dashoffset 0.35s ease;
+    filter: drop-shadow(0 0 12px rgba(0, 229, 255, 0.25));
+  }
+
+  .timer-ring-progress.break-mode {
+    stroke: #ffd54f;
+    filter: drop-shadow(0 0 12px rgba(255, 213, 79, 0.2));
+  }
+
+  /* inner glow ring */
+  .timer-ring-glow {
+    fill: none;
+    stroke: #00e5ff;
+    stroke-width: 2;
+    stroke-linecap: round;
+    stroke-dasharray: 754;
+    stroke-dashoffset: 0;
+    opacity: 0.2;
+    transition: stroke-dashoffset 0.35s ease;
+  }
+  .timer-ring-glow.break-mode {
+    stroke: #ffd54f;
+  }
+
+  .timer-center {
+    position: absolute;
+    top: 0; left: 0;
+    width: 100%; height: 100%;
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    justify-content: center;
+  }
+
+  .timer-display {
+    font-size: 64px;
+    font-weight: 300;
+    letter-spacing: 0.04em;
+    color: #f0f4f8;
+    line-height: 1;
+    font-variant-numeric: tabular-nums;
+    margin-bottom: 4px;
+  }
+
+  .timer-label {
+    font-size: 11px;
+    font-weight: 500;
+    text-transform: uppercase;
+    letter-spacing: 0.25em;
+    color: rgba(160, 184, 208, 0.35);
+    margin-top: 2px;
+  }
+
+  /* ===== CONTROLS ===== */
+  .controls {
+    display: flex;
+    gap: 10px;
+    justify-content: center;
+    margin-bottom: 28px;
+  }
+
+  .ctrl-btn {
+    padding: 12px 28px;
+    border: none;
+    border-radius: 14px;
+    font-size: 14px;
+    font-weight: 500;
+    cursor: pointer;
+    transition: all 0.25s ease;
+    letter-spacing: 0.02em;
+    display: flex;
+    align-items: center;
+    gap: 8px;
+  }
+
+  .ctrl-btn.primary {
+    background: linear-gradient(135deg, #00e5ff, #00b8d4);
+    color: #0a0e17;
+    box-shadow: 0 4px 20px rgba(0, 229, 255, 0.2);
+    min-width: 120px;
+    justify-content: center;
+  }
+  .ctrl-btn.primary:hover {
+    transform: translateY(-1px);
+    box-shadow: 0 6px 28px rgba(0, 229, 255, 0.3);
+  }
+  .ctrl-btn.primary:active {
+    transform: translateY(0);
+  }
+
+  .ctrl-btn.secondary {
+    background: rgba(255, 255, 255, 0.04);
+    color: rgba(160, 184, 208, 0.6);
+    border: 1px solid rgba(255, 255, 255, 0.06);
+  }
+  .ctrl-btn.secondary:hover {
+    background: rgba(255, 255, 255, 0.08);
+    color: rgba(160, 184, 208, 0.9);
+  }
+  .ctrl-btn.secondary:active {
+    transform: scale(0.97);
+  }
+
+  .ctrl-btn:disabled {
+    opacity: 0.3;
+    cursor: not-allowed;
+    transform: none !important;
+  }
+
+  /* ===== SESSION COUNTER ===== */
+  .session-bar {
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    gap: 12px;
+    padding-top: 20px;
+    border-top: 1px solid rgba(255, 255, 255, 0.04);
+  }
+
+  .session-dots {
+    display: flex;
+    gap: 6px;
+  }
+
+  .session-dot {
+    width: 8px;
+    height: 8px;
+    border-radius: 50%;
+    background: rgba(255, 255, 255, 0.08);
+    transition: all 0.4s ease;
+  }
+  .session-dot.completed {
+    background: #00e5ff;
+    box-shadow: 0 0 10px rgba(0, 229, 255, 0.4);
+  }
+  .session-dot.completed.break-dot {
+    background: #ffd54f;
+    box-shadow: 0 0 10px rgba(255, 213, 79, 0.3);
+  }
+
+  .session-label {
+    font-size: 12px;
+    color: rgba(160, 184, 208, 0.35);
+    font-weight: 400;
+    letter-spacing: 0.02em;
+  }
+
+  .session-count {
+    font-size: 14px;
+    font-weight: 500;
+    color: rgba(160, 184, 208, 0.6);
+    min-width: 20px;
+    text-align: center;
+  }
+
+  /* ===== NOTIFICATION BADGE ===== */
+  .notification-badge {
+    display: none;
+    position: fixed;
+    top: 24px;
+    left: 50%;
+    transform: translateX(-50%);
+    background: rgba(0, 229, 255, 0.12);
+    backdrop-filter: blur(12px);
+    -webkit-backdrop-filter: blur(12px);
+    border: 1px solid rgba(0, 229, 255, 0.2);
+    padding: 14px 28px;
+    border-radius: 16px;
+    color: #f0f4f8;
+    font-size: 14px;
+    font-weight: 500;
+    z-index: 100;
+    animation: slideDown 0.4s ease;
+    box-shadow: 0 8px 32px rgba(0, 0, 0, 0.3);
+  }
+  .notification-badge.show {
+    display: block;
+  }
+  .notification-badge.break-msg {
+    border-color: rgba(255, 213, 79, 0.25);
+    background: rgba(255, 213, 79, 0.08);
+  }
+
+  @keyframes slideDown {
+    from { opacity: 0; transform: translateX(-50%) translateY(-20px); }
+    to   { opacity: 1; transform: translateX(-50%) translateY(0); }
+  }
+
+  /* ===== RESPONSIVE ===== */
+  @media (max-width: 480px) {
+    .card {
+      padding: 32px 20px 28px;
+    }
+    .timer-container {
+      width: 200px;
+      height: 200px;
+    }
+    .timer-display {
+      font-size: 48px;
+    }
+    .controls {
+      flex-wrap: wrap;
+    }
+    .ctrl-btn.primary {
+      min-width: 100px;
+      padding: 10px 20px;
+    }
+  }
+</style>
+</head>
+<body>
+
+  <!-- Ambient orbs -->
+  <div class="orb orb-1"></div>
+  <div class="orb orb-2"></div>
+  <div class="orb orb-3"></div>
+
+  <!-- Notification -->
+  <div id="notification" class="notification-badge"></div>
+
+  <!-- Main card -->
+  <div class="card">
+
+    <!-- Logo -->
+    <div class="logo">
+      <div class="logo-icon">⌛</div>
+      <span class="logo-text">Island Focus</span>
+    </div>
+    <div class="subtitle">Pomodoro Timer</div>
+
+    <!-- Mode toggle -->
+    <div class="mode-toggle">
+      <button id="modeWork" class="mode-btn active" data-mode="work">🍅 Focus</button>
+      <button id="modeBreak" class="mode-btn" data-mode="break">☕ Break</button>
+    </div>
+
+    <!-- Timer ring -->
+    <div class="timer-container">
+      <svg class="timer-ring-svg" viewBox="0 0 250 250">
+        <!-- Background ring -->
+        <circle class="timer-ring-bg" cx="125" cy="125" r="120" />
+        <!-- Glow ring -->
+        <circle id="ringGlow" class="timer-ring-glow" cx="125" cy="125" r="120" />
+        <!-- Progress ring -->
+        <circle id="ringProgress" class="timer-ring-progress" cx="125" cy="125" r="120" />
+      </svg>
+      <div class="timer-center">
+        <div id="timerDisplay" class="timer-display">25:00</div>
+        <div id="timerLabel" class="timer-label">FOCUS</div>
+      </div>
+    </div>
+
+    <!-- Controls -->
+    <div class="controls">
+      <button id="btnStart" class="ctrl-btn primary">
+        <span id="btnStartIcon">▶</span>
+        <span id="btnStartText">Start</span>
+      </button>
+      <button id="btnReset" class="ctrl-btn secondary" disabled>↺ Reset</button>
+    </div>
+
+    <!-- Session counter -->
+    <div class="session-bar">
+      <span class="session-label">Sessions</span>
+      <div id="sessionDots" class="session-dots">
+        <div class="session-dot"></div>
+        <div class="session-dot"></div>
+        <div class="session-dot"></div>
+        <div class="session-dot"></div>
+      </div>
+      <span id="sessionCount" class="session-count">0</span>
+    </div>
+
+  </div>
+
+  <script>
+    (function() {
+      'use strict';
+
+      // ===== CONSTANTS =====
+      const WORK_TIME  = 25 * 60;  // 25 min in seconds
+      const BREAK_TIME = 5  * 60;  // 5 min in seconds
+      const RING_CIRCUMFERENCE = 2 * Math.PI * 120; // ~753.98
+      const MAX_SESSION_DOTS   = 12;
+
+      // ===== DOM REFS =====
+      const timerDisplay   = document.getElementById('timerDisplay');
+      const timerLabel     = document.getElementById('timerLabel');
+      const ringProgress   = document.getElementById('ringProgress');
+      const ringGlow       = document.getElementById('ringGlow');
+      const btnStart       = document.getElementById('btnStart');
+      const btnStartIcon   = document.getElementById('btnStartIcon');
+      const btnStartText   = document.getElementById('btnStartText');
+      const btnReset       = document.getElementById('btnReset');
+      const modeWork       = document.getElementById('modeWork');
+      const modeBreak      = document.getElementById('modeBreak');
+      const sessionDots    = document.getElementById('sessionDots');
+      const sessionCountEl = document.getElementById('sessionCount');
+      const notification   = document.getElementById('notification');
+
+      // ===== STATE =====
+      let currentMode    = 'work';       // 'work' | 'break'
+      let timeRemaining  = WORK_TIME;    // seconds
+      let totalTime      = WORK_TIME;
+      let isRunning      = false;
+      let isPaused       = false;
+      let sessionCount   = 0;
+      let timerInterval  = null;
+
+      // ===== HELPER FUNCTIONS =====
+      function formatTime(seconds) {
+        const m = Math.floor(seconds / 60);
+        const s = seconds % 60;
+        return `${String(m).padStart(2, '0')}:${String(s).padStart(2, '0')}`;
+      }
+
+      function updateDisplay() {
+        timerDisplay.textContent = formatTime(timeRemaining);
+        const pct = totalTime > 0 ? timeRemaining / totalTime : 0;
+        const offset = RING_CIRCUMFERENCE * (1 - pct);
+        ringProgress.style.strokeDashoffset = offset;
+        ringGlow.style.strokeDashoffset = offset;
+      }
+
+      function updateLabel() {
+        if (currentMode === 'work') {
+          timerLabel.textContent = 'FOCUS';
+          timerLabel.style.color = 'rgba(0, 229, 255, 0.5)';
+        } else {
+          timerLabel.textContent = 'BREAK';
+          timerLabel.style.color = 'rgba(255, 213, 79, 0.5)';
+        }
+      }
+
+      function updateRingClass() {
+        if (currentMode === 'break') {
+          ringProgress.classList.add('break-mode');
+          ringGlow.classList.add('break-mode');
+        } else {
+          ringProgress.classList.remove('break-mode');
+          ringGlow.classList.remove('break-mode');
+        }
+      }
+
+      function updateModeButtons() {
+        modeWork.classList.toggle('active', currentMode === 'work');
+        modeBreak.classList.toggle('active', currentMode === 'break');
+      }
+
+      function updateSessionDots() {
+        const dots = sessionDots.querySelectorAll('.session-dot');
+        const totalDots = dots.length;
+        for (let i = 0; i < totalDots; i++) {
+          dots[i].className = 'session-dot';
+          if (i < sessionCount) {
+            // Alternate between work and break indicators
+            dots[i].classList.add('completed');
+            if (i % 2 === 1) dots[i].classList.add('break-dot');
+          }
+        }
+        sessionCountEl.textContent = sessionCount;
+      }
+
+      function showNotification(message, isBreak = false) {
+        notification.textContent = message;
+        notification.className = 'notification-badge show';
+        if (isBreak) notification.classList.add('break-msg');
+        else notification.classList.remove('break-msg');
+        // Auto-hide after 4s
+        clearTimeout(notification._hideTimer);
+        notification._hideTimer = setTimeout(() => {
+          notification.classList.remove('show');
+        }, 4000);
+      }
+
+      function updateButtons() {
+        if (isRunning && !isPaused) {
+          btnStartIcon.textContent = '⏸';
+          btnStartText.textContent = 'Pause';
+          btnReset.disabled = false;
+        } else if (isPaused) {
+          btnStartIcon.textContent = '▶';
+          btnStartText.textContent = 'Resume';
+          btnReset.disabled = false;
+        } else {
+          // idle state
+          btnStartIcon.textContent = '▶';
+          btnStartText.textContent = 'Start';
+          btnReset.disabled = true;
+        }
+      }
+
+      function setTotalTime() {
+        totalTime = currentMode === 'work' ? WORK_TIME : BREAK_TIME;
+      }
+
+      // ===== CORE TIMER LOGIC =====
+      function stopTimer() {
+        if (timerInterval) {
+          clearInterval(timerInterval);
+          timerInterval = null;
+        }
+        isRunning = false;
+        isPaused = false;
+        updateButtons();
+      }
+
+      function startTimer() {
+        if (timerInterval) return; // already running
+        if (timeRemaining <= 0) {
+          // If timer hit zero, reset to full before starting
+          timeRemaining = totalTime;
+          updateDisplay();
+        }
+        isRunning = true;
+        isPaused = false;
+        updateButtons();
+
+        timerInterval = setInterval(() => {
+          timeRemaining--;
+          updateDisplay();
+
+          if (timeRemaining <= 0) {
+            // Timer complete
+            stopTimer();
+
+            if (currentMode === 'work') {
+              // Work session completed
+              sessionCount++;
+              updateSessionDots();
+              showNotification('🍅 Focus session complete! Time for a break.', true);
+              // Auto-switch to break mode
+              currentMode = 'break';
+              setTotalTime();
+              timeRemaining = totalTime;
+              updateLabel();
+              updateRingClass();
+              updateModeButtons();
+              updateDisplay();
+              // Play a subtle sound effect using oscillator
+              try {
+                const ctx = new (window.AudioContext || window.webkitAudioContext)();
+                const osc = ctx.createOscillator();
+                const gain = ctx.createGain();
+                osc.connect(gain);
+                gain.connect(ctx.destination);
+                osc.frequency.value = 880;
+                osc.type = 'sine';
+                gain.gain.setValueAtTime(0.15, ctx.currentTime);
+                gain.gain.exponentialRampToValueAtTime(0.001, ctx.currentTime + 0.6);
+                osc.start(ctx.currentTime);
+                osc.stop(ctx.currentTime + 0.6);
+                setTimeout(() => {
+                  const osc2 = ctx.createOscillator();
+                  const gain2 = ctx.createGain();
+                  osc2.connect(gain2);
+                  gain2.connect(ctx.destination);
+                  osc2.frequency.value = 1108;
+                  osc2.type = 'sine';
+                  gain2.gain.setValueAtTime(0.12, ctx.currentTime);
+                  gain2.gain.exponentialRampToValueAtTime(0.001, ctx.currentTime + 0.5);
+                  osc2.start(ctx.currentTime);
+                  osc2.stop(ctx.currentTime + 0.5);
+                }, 200);
+              } catch(e) { /* silent fallback */ }
+            } else {
+              // Break session completed
+              showNotification('☕ Break over! Ready to focus again.');
+              // Auto-switch to work mode
+              currentMode = 'work';
+              setTotalTime();
+              timeRemaining = totalTime;
+              updateLabel();
+              updateRingClass();
+              updateModeButtons();
+              updateDisplay();
+            }
+          }
+        }, 1000);
+      }
+
+      function pauseTimer() {
+        if (timerInterval) {
+          clearInterval(timerInterval);
+          timerInterval = null;
+        }
+        isRunning = false;
+        isPaused = true;
+        updateButtons();
+      }
+
+      function resetTimer() {
+        stopTimer();
+        timeRemaining = totalTime;
+        updateDisplay();
+        updateButtons();
+      }
+
+      function switchMode(mode) {
+        if (mode === currentMode) return;
+        // If timer is running, stop it
+        if (isRunning || isPaused) {
+          stopTimer();
+        }
+        currentMode = mode;
+        setTotalTime();
+        timeRemaining = totalTime;
+        updateLabel();
+        updateRingClass();
+        updateModeButtons();
+        updateDisplay();
+        updateButtons();
+      }
+
+      // ===== EVENT HANDLERS =====
+      btnStart.addEventListener('click', () => {
+        if (isRunning && !isPaused) {
+          // Currently running → pause
+          pauseTimer();
+        } else if (isPaused) {
+          // Paused → resume
+          startTimer();
+        } else {
+          // Idle → start
+          // If timer is at zero, reset first
+          if (timeRemaining <= 0) {
+            timeRemaining = totalTime;
+            updateDisplay();
+          }
+          startTimer();
+        }
+      });
+
+      btnReset.addEventListener('click', resetTimer);
+
+      modeWork.addEventListener('click', () => switchMode('work'));
+      modeBreak.addEventListener('click', () => switchMode('break'));
+
+      // Keyboard shortcuts
+      document.addEventListener('keydown', (e) => {
+        if (e.target.tagName === 'INPUT' || e.target.tagName === 'TEXTAREA') return;
+        if (e.key === ' ' || e.key === 'Space') {
+          e.preventDefault();
+          btnStart.click();
+        }
+        if (e.key === 'r' || e.key === 'R') {
+          btnReset.click();
+        }
+      });
+
+      // ===== INIT =====
+      setTotalTime();
+      timeRemaining = totalTime;
+      updateDisplay();
+      updateLabel();
+      updateRingClass();
+      updateButtons();
+      updateSessionDots();
+
+      // Pre-fill dots dynamically
+      const dotsContainer = sessionDots;
+      dotsContainer.innerHTML = '';
+      for (let i = 0; i < MAX_SESSION_DOTS; i++) {
+        const dot = document.createElement('div');
+        dot.className = 'session-dot';
+        dotsContainer.appendChild(dot);
+      }
+      updateSessionDots();
+
+    })();
+  </script>
+
+</body>
+</html>

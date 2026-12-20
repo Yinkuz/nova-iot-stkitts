@@ -3,7 +3,6 @@
 :: For first-time setup use "Start NOVA.bat" at the repo root instead.
 setlocal
 cd /d "%~dp0"
-set ISTKC_TEAM_TOKEN=ISTKC-REDACTED
 set PYTHONIOENCODING=utf-8
 node_modules\.bin\electron.cmd .
 endlocal

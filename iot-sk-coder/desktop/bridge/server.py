@@ -56,7 +56,7 @@ if hasattr(sys.stdout, "reconfigure"):
     sys.stdout.reconfigure(encoding="utf-8", errors="replace")
 
 from istkc.brain import Brain
-from istkc.auth  import _sha256, _expected_token_hash, _save_auth, is_authenticated, AUTH_FILE, DATA_DIR
+from istkc.auth  import _sha256, _expected_token_hash, _save_auth, is_authenticated, token_configured, token_matches, AUTH_FILE, DATA_DIR
 
 _brain = Brain()
 _lock  = threading.Lock()              # serialise brain writes
@@ -2086,10 +2086,13 @@ class Handler(BaseHTTPRequestHandler):
 
         elif self.path == "/auth":
             token   = (body.get("token") or "").strip()
-            correct = token and (_sha256(token) == _expected_token_hash())
+            if not token_configured():
+                _send_json(self, {"ok": False, "error": "No team token is configured for this build. Contact your IT admin."})
+                return
+            correct = token_matches(token)
             if correct:
                 _save_auth({"token_hash": _sha256(token), "token_ok": True, "ts": time.time()})
-            _send_json(self, {"ok": correct})
+            _send_json(self, {"ok": bool(correct)})
 
         elif self.path == "/model/validate":
             model_cfg = body

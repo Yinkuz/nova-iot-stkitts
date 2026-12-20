@@ -134,7 +134,6 @@ function startBridge() {
       }
       const cmd  = pythonCmds[tried++];
       const env  = Object.assign({}, process.env, {
-        ISTKC_TEAM_TOKEN:  process.env.ISTKC_TEAM_TOKEN || 'ISTKC-REDACTED',
         // Upgrade handshake id: version + install flavour, so a dev checkout
         // (npm start) and the installed app never adopt each other's bridges.
         ISTKC_APP_VERSION: expectedBridgeVersion(),

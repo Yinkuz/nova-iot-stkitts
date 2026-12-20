@@ -29,6 +29,16 @@ jobs:
         working-directory: iot-sk-coder/desktop
         run: npm ci
 
+      - name: Inject team-token hash (from repository secret)
+        shell: bash
+        env:
+          NOVA_TEAM_TOKEN_SHA256: ${{ secrets.NOVA_TEAM_TOKEN_SHA256 }}
+        run: |
+          if [ -z "$NOVA_TEAM_TOKEN_SHA256" ]; then
+            echo "::error::Repository secret NOVA_TEAM_TOKEN_SHA256 is not set (see scripts/set-team-token.py)"; exit 1
+          fi
+          printf '%s\n' "$NOVA_TEAM_TOKEN_SHA256" > iot-sk-coder/istkc/team_token.sha256
+
       - name: Stamp version from tag
         working-directory: iot-sk-coder/desktop
         shell: bash
@@ -64,6 +74,16 @@ jobs:
       - name: Install Node dependencies
         working-directory: iot-sk-coder/desktop
         run: npm ci
+
+      - name: Inject team-token hash (from repository secret)
+        shell: bash
+        env:
+          NOVA_TEAM_TOKEN_SHA256: ${{ secrets.NOVA_TEAM_TOKEN_SHA256 }}
+        run: |
+          if [ -z "$NOVA_TEAM_TOKEN_SHA256" ]; then
+            echo "::error::Repository secret NOVA_TEAM_TOKEN_SHA256 is not set (see scripts/set-team-token.py)"; exit 1
+          fi
+          printf '%s\n' "$NOVA_TEAM_TOKEN_SHA256" > iot-sk-coder/istkc/team_token.sha256
 
       - name: Stamp version from tag
         working-directory: iot-sk-coder/desktop
